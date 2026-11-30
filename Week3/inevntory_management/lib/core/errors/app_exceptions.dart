@@ -29,3 +29,63 @@ class UnexpectedExeption extends AppExceptions {
     super.stackTrace,
   });
 }
+
+class ServerException extends AppExceptions {
+  ServerException({
+    required super.message,
+    super.orignalError,
+    super.stackTrace,
+  });
+}
+
+class ForbiddenException extends AppExceptions {
+  ForbiddenException({
+    required super.message,
+    super.orignalError,
+    super.stackTrace,
+  });
+}
+
+class TimeOutException extends AppExceptions {
+  TimeOutException({
+    required super.message,
+    super.orignalError,
+    super.stackTrace,
+  });
+}
+
+class NotFoundException extends AppExceptions {
+  NotFoundException({
+    required super.message,
+    super.orignalError,
+    super.stackTrace,
+  });
+}
+
+class ValidationException extends AppExceptions {
+  ValidationException({
+    required super.message,
+    super.orignalError,
+    super.stackTrace,
+  });
+}
+
+class ConflictExceptions extends AppExceptions {
+  ConflictExceptions({
+    required super.message,
+    super.orignalError,
+    super.stackTrace,
+  });
+}
+
+class ParsingException extends AppExceptions {
+  ParsingException({
+    required super.message,
+    super.orignalError,
+    super.stackTrace,
+  });
+}
+
+class UnknownException extends AppExceptions {
+  UnknownException({required super.message});
+}

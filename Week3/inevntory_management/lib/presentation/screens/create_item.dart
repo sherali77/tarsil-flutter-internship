@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:inevntory_management/models/item.dart';
 import 'package:inevntory_management/presentation/providers/item_provider.dart';
+import 'package:inevntory_management/presentation/utils/item_validator.dart';
 import 'package:provider/provider.dart';
 
 class CreateItem extends StatefulWidget {
@@ -24,16 +25,16 @@ class _CreateItemState extends State<CreateItem> {
     _nameController = TextEditingController(
       text: widget.itemEdit != null ? widget.itemEdit!.name : '',
     );
-     _priceController = TextEditingController(
-      text: widget.itemEdit != null ?  widget.itemEdit!.price.toString() : '',
+    _priceController = TextEditingController(
+      text: widget.itemEdit != null ? widget.itemEdit!.price.toString() : '',
     );
-     _skuController = TextEditingController(
+    _skuController = TextEditingController(
       text: widget.itemEdit != null ? widget.itemEdit!.sku : '',
     );
-     _stockController = TextEditingController(
+    _stockController = TextEditingController(
       text: widget.itemEdit != null ? widget.itemEdit!.stock.toString() : '',
     );
-     _syncStatus = TextEditingController(
+    _syncStatus = TextEditingController(
       text: widget.itemEdit != null ? widget.itemEdit!.syncStatus : '',
     );
   }
@@ -48,6 +49,10 @@ class _CreateItemState extends State<CreateItem> {
   }
 
   Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) {
+       ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text("Please Enter valid states")));
+    }
     final provider = context.read<ItemProvider>();
     final name = _nameController.text.trim();
     final price = int.parse(_priceController.text);
@@ -64,17 +69,16 @@ class _CreateItemState extends State<CreateItem> {
         stock: stock,
         syncStatus: status,
       );
-      await provider.addItem(item);
+       await provider.addItem(item);
     } else {
       final updated = editing.copywith(
-        id: null,
         name: name,
         price: price,
         sku: sku,
         stock: stock,
         syncStatus: status,
       );
-     await provider.updateItem(updated);
+      await provider.updateItem(updated);
     }
   }
 
@@ -85,7 +89,11 @@ class _CreateItemState extends State<CreateItem> {
       appBar: AppBar(
         title: Text(
           "Add Screen",
-          style: GoogleFonts.poppins(fontSize: 25, fontWeight: FontWeight.bold, color: const Color.fromARGB(255, 200, 189, 189)),
+          style: GoogleFonts.poppins(
+            fontSize: 25,
+            fontWeight: FontWeight.bold,
+            color: const Color.fromARGB(255, 200, 189, 189),
+          ),
         ),
         centerTitle: true,
         backgroundColor: const Color.fromARGB(255, 69, 68, 68),
@@ -106,6 +114,7 @@ class _CreateItemState extends State<CreateItem> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
+                  validator: ItemValidator().nameValidate,
                 ),
                 SizedBox(height: 10),
                 TextFormField(
@@ -118,6 +127,7 @@ class _CreateItemState extends State<CreateItem> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
+                  validator: ItemValidator().priceValidate,
                 ),
                 SizedBox(height: 10),
                 TextFormField(
@@ -129,6 +139,7 @@ class _CreateItemState extends State<CreateItem> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
+                  validator: ItemValidator().skuValidate,
                 ),
                 SizedBox(height: 10),
                 TextFormField(
@@ -141,6 +152,7 @@ class _CreateItemState extends State<CreateItem> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
+                  validator: ItemValidator().stockValidate,
                 ),
                 SizedBox(height: 10),
                 TextFormField(
@@ -152,6 +164,7 @@ class _CreateItemState extends State<CreateItem> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
+                  validator: ItemValidator().satusValidate,
                 ),
                 SizedBox(height: 15),
                 ElevatedButton(
@@ -167,8 +180,9 @@ class _CreateItemState extends State<CreateItem> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  onPressed: () {
-                    _save();
+                  onPressed: () async {
+                    await _save();
+                    if (!mounted) return;
                     Navigator.pop(context);
                   },
                 ),

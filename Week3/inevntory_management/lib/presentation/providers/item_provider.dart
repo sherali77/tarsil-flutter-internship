@@ -12,7 +12,7 @@ class ItemProvider extends ChangeNotifier {
   bool get isLoading => _isloading;
   List<Item> get items => List.unmodifiable(_itemList);
   String? get errormsg => _errormsg;
-  
+
   void setLoading(bool value) {
     _isloading = value;
     notifyListeners();
@@ -48,10 +48,13 @@ class ItemProvider extends ChangeNotifier {
     setLoading(true);
     try {
       await itemrepo.addItem(item);
+      await getItems();
       _errormsg = '';
+      // return true;
     } catch (e) {
       final failure = ErrorMapper.map(e);
       _errormsg = failure.message;
+      // return false;
     } finally {
       setLoading(false);
     }
@@ -61,10 +64,13 @@ class ItemProvider extends ChangeNotifier {
     setLoading(true);
     try {
       await itemrepo.updateItem(item);
+      await getItems();
       _errormsg = '';
+      // return true;
     } catch (e) {
       final failure = ErrorMapper.map(e);
       _errormsg = failure.message;
+      // return false;
     } finally {
       setLoading(false);
     }
@@ -74,6 +80,7 @@ class ItemProvider extends ChangeNotifier {
     setLoading(true);
     try {
       await itemrepo.deleteItem(id);
+      await getItems();
     } catch (e) {
       final failure = ErrorMapper.map(e);
       _errormsg = failure.message;
