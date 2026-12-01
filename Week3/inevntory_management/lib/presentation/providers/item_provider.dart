@@ -22,7 +22,7 @@ class ItemProvider extends ChangeNotifier {
     _itemList = await itemrepo.getAllItems();
   }
 
-  Item? getItemById(int? id) {
+  Item? getItemById(String? id) {
     for (final item in _itemList) {
       if (item.id == id) {
         return item;
@@ -76,7 +76,7 @@ class ItemProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteItem(int id) async {
+  Future<void> deleteItem(String id) async {
     setLoading(true);
     try {
       await itemrepo.deleteItem(id);

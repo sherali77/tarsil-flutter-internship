@@ -45,12 +45,13 @@ class _CreateItemState extends State<CreateItem> {
     _priceController.dispose();
     _skuController.dispose();
     _stockController.dispose();
+    _syncStatus.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) {
-       ScaffoldMessenger.of(context)
+      ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text("Please Enter valid states")));
     }
     final provider = context.read<ItemProvider>();
@@ -69,7 +70,7 @@ class _CreateItemState extends State<CreateItem> {
         stock: stock,
         syncStatus: status,
       );
-       await provider.addItem(item);
+      await provider.addItem(item);
     } else {
       final updated = editing.copywith(
         name: name,

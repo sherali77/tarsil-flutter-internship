@@ -1,53 +1,42 @@
-import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:http/http.dart' as http;
-import 'package:inevntory_management/core/errors/app_exceptions.dart';
-import 'package:inevntory_management/data/services/response_handler.dart';
+import 'package:inevntory_management/data/services/http_client.dart';
+
+import 'dart:async';
+
+import 'package:inevntory_management/models/item.dart';
 
 class ApiService {
-  static final ApiService _instance = ApiService._internal();
-
-  factory ApiService() => _instance;
-
+  static final ApiService instance = ApiService._internal();
+  factory ApiService() => instance;
   ApiService._internal();
-  String baseUrl = 'https://6b07e4b058419b87a438c5a0.mockapi.io/api/Item';
+  final HttpClient _client = HttpClient();
+  String baseUrl = "https://6b07e4b058419b87a438c5a0.mockapi.io/api/Item";
+  Future<List<Item>> getAllItems() async {
+    final response = await _client.get('$baseUrl/items');
+    final List<dynamic> data = jsonDecode(response.body);
+    return data.map((item) => Item.frommap(item)).toList();
+  }
 
-  Future<List<dynamic>> getItems() async {
-    try {
-      final response = await http
-          .get(
-            Uri.parse(
-              '$baseUrl/items',
-            ),
-          )
-          .timeout(const Duration(seconds: 15));
-      ResponseHandler.handleResponse(response.statusCode);
-      return jsonDecode(response.body) as List<dynamic>;
+  Future<Item> getItemById(String? id) async {
+    final response = await _client.get('$baseUrl/items/$id');
+    final data = jsonDecode(response.body);
+    return Item.frommap(data);
+  }
 
-    } on AppExceptions {
-      rethrow;
-    } on SocketException catch (e, st) {
-      throw NetworkException(
-        message: 'Check your internet connection',
-        orignalError: e,
-        stackTrace: st,
-      );
-    } on TimeoutException catch (e, st) {
-      throw TimeOutException(
-        message: 'Request timeout',
-        orignalError: e,
-        stackTrace: st,
-      );
-    } on FormatException catch (e, st) {
-      throw ParsingException(
-        message: 'Invalid server response',
-        orignalError: e,
-        stackTrace: st,
-      );
-    } catch (e) {
-      throw UnknownException(message: 'Something went wrong');
-    }
+  Future<Item> addItem(Item item) async {
+    final response = await _client.post('$baseUrl/items', item.tomap());
+    final data = jsonDecode(response.body);
+    return Item.frommap(data);
+  }
+
+  Future<Item> updateItem(Item item) async {
+    final response = await _client.patch('$baseUrl/items/${item.id}', item.tomap());
+    final data = jsonDecode(response.body);
+    return Item.frommap(data);
+  }
+
+  Future<void> deleteItem(String? id) async {
+   await _client.delete('$baseUrl/items/$id');
   }
 }

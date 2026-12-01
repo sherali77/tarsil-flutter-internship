@@ -111,7 +111,7 @@ class DetailItem extends StatelessWidget {
                           onPressed: () {
                             DeleteDialog().showDeleteConfirmation(
                               context,
-                              currentItem.id,
+                              currentItem.id.toString(),
                             );
                           },
                         ),

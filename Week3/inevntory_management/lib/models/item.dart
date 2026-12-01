@@ -1,5 +1,5 @@
 class Item {
-  final int? id;
+  final String? id;
   final String name;
   final String sku;
   final int price;
@@ -18,7 +18,7 @@ class Item {
   }) : updatedAt = updatedAt ?? DateTime.now();
 
   Item copywith({
-    int? id,
+    String? id,
     String? name,
     String? sku,
     int? price,

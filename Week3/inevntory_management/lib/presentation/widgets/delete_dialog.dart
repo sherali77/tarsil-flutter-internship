@@ -3,7 +3,7 @@ import 'package:inevntory_management/presentation/providers/item_provider.dart';
 import 'package:provider/provider.dart';
 
 class DeleteDialog {
-  void showDeleteConfirmation(BuildContext context, int? itemId) {
+  void showDeleteConfirmation(BuildContext context, String? itemId) {
     final provider = context.read<ItemProvider>();
     final messenger = ScaffoldMessenger.of(context);
 
