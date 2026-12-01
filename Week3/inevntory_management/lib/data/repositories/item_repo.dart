@@ -32,6 +32,20 @@ class ItemRepo {
     }
   }
 
+  Future<Item> getItemById(String? id)async{
+    try{
+      return await ApiService.instance.getItemById(id);
+    }on AppExceptions {
+      rethrow;
+    } catch (e, stackTrace) {
+      throw UnexpectedExeption(
+        message: "failed to get item",
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   Future<Item> updateItem(Item item) async {
     try {
       return await ApiService.instance.updateItem(item);

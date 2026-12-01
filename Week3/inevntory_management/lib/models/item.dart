@@ -48,14 +48,18 @@ class Item {
   };
 
   factory Item.frommap(Map<String, dynamic> map) => Item(
-    id: map['id'],
-    name: map['name'],
-    sku: map['sku'],
-    price: map['price'],
-    stock: map['stock'],
-    updatedAt: map['updatedAt'] != null
-        ? DateTime.parse(map['updatedAt'])
-        : DateTime.now(),
-    syncStatus: map['syncStatus'],
-  );
+  id: map['id']?.toString(),
+  name: map['name'],
+  price: (map['price'] as num).toInt(),
+  sku: map['sku'],
+  stock: (map['stock'] as num).toInt(),
+  updatedAt: map['updatedAt'] == null
+      ? DateTime.now()
+      : map['updatedAt'] is num
+          ? DateTime.fromMillisecondsSinceEpoch(
+              (map['updatedAt'] as num).toInt() * 1000,
+            )
+          : DateTime.parse(map['updatedAt'].toString()),
+  syncStatus: map['syncStatus'],
+);
 }
