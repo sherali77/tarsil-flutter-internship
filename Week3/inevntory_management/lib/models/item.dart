@@ -1,5 +1,6 @@
 class Item {
-  final String? id;
+  final String localId;
+  final String? remoteId;
   final String name;
   final String sku;
   final int price;
@@ -8,17 +9,19 @@ class Item {
   final String syncStatus;
 
   Item({
-    required this.id,
+    required this.localId,
+    this.remoteId,
     required this.name,
     required this.price,
     required this.sku,
     required this.stock,
-    required this.syncStatus,
+    this.syncStatus = "pending",
     DateTime? updatedAt,
   }) : updatedAt = updatedAt ?? DateTime.now();
 
-  Item copywith({
-    String? id,
+  Item copyWith({
+    String? localId,
+    String? remoteId,
     String? name,
     String? sku,
     int? price,
@@ -27,7 +30,8 @@ class Item {
     String? syncStatus,
   }) {
     return Item(
-      id: id ?? this.id,
+      localId: localId ?? this.localId,
+      remoteId: remoteId ?? this.remoteId,
       name: name ?? this.name,
       price: price ?? this.price,
       sku: sku ?? this.sku,
@@ -37,8 +41,33 @@ class Item {
     );
   }
 
-  Map<String, dynamic> tomap() => {
-    'id': id,
+  Map<String, dynamic> toApimap() => {
+    'name': name,
+    'sku': sku,
+    'price': price,
+    'stock': stock,
+    'updatedAt': updatedAt.toIso8601String(),
+  };
+
+  factory Item.fromApimap(
+    Map<String, dynamic> map, {
+    required String localId,
+  }) {
+    return Item(
+      localId: localId,
+      remoteId: map['id']?.toString(),
+      name: map['name'],
+      sku: map['sku'],
+      price: (map['price'] as num).toInt(),
+      stock: (map['stock'] as num).toInt(),
+      updatedAt: map['updatedAt'] == null
+          ? DateTime.now()
+          : DateTime.parse(map['updatedAt'].toString()),
+    );
+  }
+  Map<String, dynamic> toDbmap() => {
+    'localId': localId,
+    'remoteId': remoteId,
     'name': name,
     'sku': sku,
     'price': price,
@@ -46,20 +75,16 @@ class Item {
     'updatedAt': updatedAt.toIso8601String(),
     'syncStatus': syncStatus,
   };
-
-  factory Item.frommap(Map<String, dynamic> map) => Item(
-  id: map['id']?.toString(),
-  name: map['name'],
-  price: (map['price'] as num).toInt(),
-  sku: map['sku'],
-  stock: (map['stock'] as num).toInt(),
-  updatedAt: map['updatedAt'] == null
-      ? DateTime.now()
-      : map['updatedAt'] is num
-          ? DateTime.fromMillisecondsSinceEpoch(
-              (map['updatedAt'] as num).toInt() * 1000,
-            )
-          : DateTime.parse(map['updatedAt'].toString()),
-  syncStatus: map['syncStatus'],
-);
+  factory Item.fromDbmap(Map<String, dynamic> map) {
+    return Item(
+      localId: map['localId'].toString(),
+      remoteId: map['remoteId'].toString(),
+      name: map['name'],
+      sku: map['sku'],
+      price: (map['price'] as num).toInt(),
+      stock: (map['stock'] as num).toInt(),
+      updatedAt: DateTime.parse(map['updatedAt'].toString()),
+      syncStatus: map['syncStatus'] ?? 'pending',
+    );
+  }
 }

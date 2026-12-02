@@ -25,7 +25,7 @@ class DetailItem extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Consumer<ItemProvider>(
           builder: (context, itemProvider, child) {
-            final currentItem = itemProvider.getItemById(item.id) ?? item;
+            final currentItem = itemProvider.getItemById(item.localId) ?? item;
             return Card(
               elevation: 3,
               shape: RoundedRectangleBorder(
@@ -106,12 +106,13 @@ class DetailItem extends StatelessWidget {
                             );
                           },
                         ),
+                        IconButton(icon: Icon(Icons.sync, color: Colors.blue,),onPressed: (){},),
                         IconButton(
                           icon: Icon(Icons.delete, color: Colors.red, size: 24),
                           onPressed: () {
                             DeleteDialog().showDeleteConfirmation(
                               context,
-                              currentItem.id.toString(),
+                              currentItem.localId.toString(),
                             );
                           },
                         ),

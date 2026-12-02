@@ -24,7 +24,7 @@ class ItemProvider extends ChangeNotifier {
 
   Item? getItemById(String? id) {
     for (final item in _itemList) {
-      if (item.id == id) {
+      if (item.localId == id) {
         return item;
       }
     }

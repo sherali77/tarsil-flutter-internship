@@ -11,7 +11,8 @@ class DatabaseService {
   Future<Database> get database async => _db ??= _initdb('inventory.db');
   DatabaseService._();
   static final tableName = 'inventory';
-  static final idColumn = 'id';
+  static final localIdColumn = 'localId';
+  static final remoteIdColumn = 'remoteId';
   static final nameColumn = 'name';
   static final priceColumn = 'price';
   static final skuColumn = 'sku';
@@ -21,19 +22,90 @@ class DatabaseService {
   Future<Database> _initdb(String filepath) async {
     final dbpath = await getDatabasesPath();
     final path = join(dbpath, filepath);
-    return openDatabase(path, version: 1, onCreate: _createDb);
+    return openDatabase(
+      path,
+      version: 3,
+      onCreate: _createDb,
+      onUpgrade: _upgradedb,
+    );
   }
 
   Future _createDb(Database db, int version) async {
     await db.execute('''
     CREATE TABLE $tableName(
-    $idColumn INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    $localIdColumn TEXT PRIMARY KEY NOT NULL,
+    $remoteIdColumn TEXT,
     $nameColumn TEXT NOT NULL,
     $priceColumn INT NOT NULL,
     $skuColumn TEXT NOT NULL,
     $stockcolumn INT NOT NULL,
     $updatedAtColumn TEXT NOT NULL,
     $syncStatusColumn TEXT NOT NULL
+    )
+  ''');
+    await _createSyncQueueTable(db);
+  }
+
+  Future<void> _upgradedb(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('''
+      CREATE TABLE inventory_new (
+        localId TEXT PRIMARY KEY NOT NULL,
+        remoteId TEXT,
+        name TEXT NOT NULL,
+        price INTEGER NOT NULL,
+        sku TEXT NOT NULL,
+        stock INTEGER NOT NULL,
+        updatedAt TEXT NOT NULL,
+        syncStatus TEXT NOT NULL
+      )
+    ''');
+
+      await db.execute('''
+      INSERT INTO inventory_new (
+        localId,
+        remoteId,
+        name,
+        price,
+        sku,
+        stock,
+        updatedAt,
+        syncStatus
+      )
+      SELECT
+        'legacy-' || id,
+        NULL,
+        name,
+        price,
+        sku,
+        stock,
+        updatedAt,
+        'pending'
+      FROM inventory
+    ''');
+
+      await db.execute('DROP TABLE inventory');
+
+      await db.execute('''
+      ALTER TABLE inventory_new RENAME TO inventory
+    ''');
+    }
+    if (oldVersion < 3) {
+      await _createSyncQueueTable(db);
+    }
+  }
+
+  Future<void> _createSyncQueueTable(Database db) async {
+    await db.execute('''
+    CREATE TABLE sync_queue (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      localId TEXT NOT NULL,
+      remoteId TEXT,
+      operation TEXT NOT NULL,
+      payload TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      createdAt TEXT NOT NULL,
+      lastError TEXT
     )
   ''');
   }
@@ -44,7 +116,7 @@ class DatabaseService {
       final List<Map<String, dynamic>> maps = await db.query(
         DatabaseService.tableName,
       );
-      return maps.map((e) => Item.frommap(e)).toList();
+      return maps.map((e) => Item.fromDbmap(e)).toList();
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
         message: "failed to load items",
@@ -54,14 +126,27 @@ class DatabaseService {
     }
   }
 
+  Future<Item?> getItemById(String localId) async {
+    try {
+      final db = await DatabaseService.instance.database;
+      await db.query(
+        DatabaseService.tableName,
+        where: "localId=?",
+        whereArgs: [localId],
+        limit: 1,
+      );
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: "failed to retrieve item",
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
   Future<void> addItem(Item item) async {
     try {
       final db = await DatabaseService.instance.database;
-      await db.insert(
-        DatabaseService.tableName,
-        item.tomap(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      await db.insert(DatabaseService.tableName, item.toDbmap());
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
         message: "failed to add item",
@@ -74,7 +159,12 @@ class DatabaseService {
   Future<void> updateItem(Item item) async {
     try {
       final db = await DatabaseService.instance.database;
-      await db.update(DatabaseService.tableName, item.tomap(),where: "id=?", whereArgs: [item.id]);
+      await db.update(
+        DatabaseService.tableName,
+        item.toDbmap(),
+        where: "localId=?",
+        whereArgs: [item.localId],
+      );
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
         message: "failed to update item",
@@ -84,13 +174,13 @@ class DatabaseService {
     }
   }
 
-  Future<void> deleteItem(int id) async {
+  Future<void> deleteItem(String localId) async {
     try {
       final db = await DatabaseService.instance.database;
       await db.delete(
         DatabaseService.tableName,
-        where: "id=?",
-        whereArgs: [id],
+        where: "localId=?",
+        whereArgs: [localId],
       );
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(

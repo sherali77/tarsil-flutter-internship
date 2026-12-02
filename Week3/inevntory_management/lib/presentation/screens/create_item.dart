@@ -4,6 +4,7 @@ import 'package:inevntory_management/models/item.dart';
 import 'package:inevntory_management/presentation/providers/item_provider.dart';
 import 'package:inevntory_management/presentation/utils/item_validator.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 
 class CreateItem extends StatefulWidget {
   final Item? itemEdit;
@@ -17,7 +18,6 @@ class _CreateItemState extends State<CreateItem> {
   late TextEditingController _priceController;
   late TextEditingController _skuController;
   late TextEditingController _stockController;
-  late TextEditingController _syncStatus;
   final _formKey = GlobalKey<FormState>();
   @override
   void initState() {
@@ -34,9 +34,6 @@ class _CreateItemState extends State<CreateItem> {
     _stockController = TextEditingController(
       text: widget.itemEdit != null ? widget.itemEdit!.stock.toString() : '',
     );
-    _syncStatus = TextEditingController(
-      text: widget.itemEdit != null ? widget.itemEdit!.syncStatus : '',
-    );
   }
 
   @override
@@ -45,7 +42,6 @@ class _CreateItemState extends State<CreateItem> {
     _priceController.dispose();
     _skuController.dispose();
     _stockController.dispose();
-    _syncStatus.dispose();
     super.dispose();
   }
 
@@ -59,25 +55,23 @@ class _CreateItemState extends State<CreateItem> {
     final price = int.parse(_priceController.text);
     final sku = _skuController.text.trim();
     final stock = int.parse(_stockController.text);
-    final status = _syncStatus.text.trim();
     final editing = widget.itemEdit;
     if (editing == null) {
       final item = Item(
-        id: null,
+        localId: const Uuid().v4(),
+        remoteId: null,
         name: name,
         price: price,
         sku: sku,
         stock: stock,
-        syncStatus: status,
       );
       await provider.addItem(item);
     } else {
-      final updated = editing.copywith(
+      final updated = editing.copyWith(
         name: name,
         price: price,
         sku: sku,
         stock: stock,
-        syncStatus: status,
       );
       await provider.updateItem(updated);
     }
@@ -155,18 +149,6 @@ class _CreateItemState extends State<CreateItem> {
                   ),
                   validator: ItemValidator().stockValidate,
                 ),
-                SizedBox(height: 10),
-                TextFormField(
-                  controller: _syncStatus,
-                  decoration: InputDecoration(
-                    labelText: "status",
-                    filled: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  validator: ItemValidator().satusValidate,
-                ),
                 SizedBox(height: 15),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -174,7 +156,7 @@ class _CreateItemState extends State<CreateItem> {
                     backgroundColor: const Color.fromARGB(255, 66, 76, 80),
                   ),
                   child: Text(
-                    "Add Item",
+                    "Save Item",
                     style: TextStyle(
                       fontSize: 15,
                       color: Colors.white,

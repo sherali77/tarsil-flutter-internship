@@ -15,28 +15,28 @@ class ApiService {
   Future<List<Item>> getAllItems() async {
     final response = await _client.get('$baseUrl/items');
     final List<dynamic> data = jsonDecode(response.body);
-    return data.map((item) => Item.frommap(item)).toList();
+    return data.map((item) => Item.fromApimap(item,  localId: item['clientId']?.toString() ?? item['id'].toString())).toList();
   }
 
-  Future<Item> getItemById(String? id) async {
+  Future<Item> getItemById(String id) async {
     final response = await _client.get('$baseUrl/items/$id');
     final data = jsonDecode(response.body);
-    return Item.frommap(data);
+    return Item.fromApimap(data,localId: id);
   }
 
   Future<Item> addItem(Item item) async {
-    final response = await _client.post('$baseUrl/items', item.tomap());
+    final response = await _client.post('$baseUrl/items', item.toApimap());
     final data = jsonDecode(response.body);
-    return Item.frommap(data);
+    return Item.fromApimap(data,localId: item.localId);
   }
 
   Future<Item> updateItem(Item item) async {
-    final response = await _client.patch('$baseUrl/items/${item.id}', item.tomap());
+    final response = await _client.patch('$baseUrl/items/${item.remoteId}', item.toApimap());
     final data = jsonDecode(response.body);
-    return Item.frommap(data);
+    return Item.fromApimap(data,localId: item.localId);
   }
 
-  Future<void> deleteItem(String? id) async {
-   await _client.delete('$baseUrl/items/$id');
+  Future<void> deleteItem(String remoteId) async {
+   await _client.delete('$baseUrl/items/$remoteId');
   }
 }

@@ -26,11 +26,4 @@ class ItemValidator {
     }
     return null;
   }
-
-  String? satusValidate(String? status) {
-    if (status == null || status.trim().isEmpty) {
-      return "Status should not be empty";
-    }
-    return null;
-  }
 }
