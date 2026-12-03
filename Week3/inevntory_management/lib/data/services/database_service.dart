@@ -143,9 +143,9 @@ class DatabaseService {
       );
     }
   }
-  Future<void> addItem(Item item) async {
+  Future<void> addItem(Item item, {DatabaseExecutor? executor}) async {
     try {
-      final db = await DatabaseService.instance.database;
+      final db = executor?? await DatabaseService.instance.database;
       await db.insert(DatabaseService.tableName, item.toDbmap());
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
@@ -156,9 +156,9 @@ class DatabaseService {
     }
   }
 
-  Future<void> updateItem(Item item) async {
+  Future<void> updateItem(Item item, {DatabaseExecutor? executor}) async {
     try {
-      final db = await DatabaseService.instance.database;
+      final db = executor?? await DatabaseService.instance.database;
       await db.update(
         DatabaseService.tableName,
         item.toDbmap(),
@@ -174,9 +174,9 @@ class DatabaseService {
     }
   }
 
-  Future<void> deleteItem(String localId) async {
+  Future<void> deleteItem(String localId, {DatabaseExecutor? executor}) async {
     try {
-      final db = await DatabaseService.instance.database;
+      final db = executor?? await DatabaseService.instance.database;
       await db.delete(
         DatabaseService.tableName,
         where: "localId=?",

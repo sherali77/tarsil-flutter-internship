@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:inevntory_management/core/errors/app_exceptions.dart';
 // import 'package:inevntory_management/data/services/api_service.dart';
 import 'package:inevntory_management/data/services/database_service.dart';
+import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/models/item.dart';
+import 'package:inevntory_management/models/queue_model.dart';
 
 class ItemRepo {
+  final SyncQueueService _queueService = SyncQueueService();
   Future<List<Item>> getAllItems() async {
     try {
       return await DatabaseService.instance.getAllItems();
@@ -20,7 +25,17 @@ class ItemRepo {
 
   Future<void> addItem(Item item) async {
     try {
-      return await DatabaseService.instance.addItem(item);
+      final queueItem = SyncQueueModel(
+        localId: item.localId,
+        remoteId: item.remoteId,
+        operation: 'create',
+        payload: jsonEncode(item.toApimap()),
+      );
+      final db = await DatabaseService.instance.database;
+      await db.transaction((txn) async {
+        await DatabaseService.instance.addItem(item, executor: txn);
+        await _queueService.addtoQueue(queueItem, executor: txn);
+      });
     } on AppExceptions {
       rethrow;
     } catch (e, stackTrace) {
@@ -32,10 +47,10 @@ class ItemRepo {
     }
   }
 
-  Future<Item?> getItemById(String id)async{
-    try{
+  Future<Item?> getItemById(String id) async {
+    try {
       return await DatabaseService.instance.getItemById(id);
-    }on AppExceptions {
+    } on AppExceptions {
       rethrow;
     } catch (e, stackTrace) {
       throw UnexpectedExeption(
@@ -48,7 +63,20 @@ class ItemRepo {
 
   Future<void> updateItem(Item item) async {
     try {
-      return await DatabaseService.instance.updateItem(item);
+      final queueItem = SyncQueueModel(
+        localId: item.localId,
+        remoteId: item.remoteId,
+        operation: 'updating',
+        payload: jsonEncode(item.toApimap()),
+      );
+      final db = await DatabaseService.instance.database;
+      await db.transaction((txn) async {
+        await DatabaseService.instance.updateItem(item, executor: txn);
+        await _queueService.addtoQueue(
+          queueItem,
+          executor: txn,
+        );
+      });
     } on AppExceptions {
       rethrow;
     } catch (e, stackTrace) {
@@ -62,7 +90,11 @@ class ItemRepo {
 
   Future<void> deleteItem(String localId) async {
     try {
-      return await DatabaseService.instance.deleteItem(localId);
+      final db = await DatabaseService.instance.database;
+      await db.transaction((txn) async {
+        await DatabaseService.instance.deleteItem(localId, executor: txn);
+        await _queueService.deleteOp(int.parse(localId));
+      });
     } on AppExceptions {
       rethrow;
     } catch (e, stackTrace) {
