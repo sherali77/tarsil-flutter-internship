@@ -1,9 +1,8 @@
-
 import 'dart:convert';
 
 import 'package:inevntory_management/data/services/api_service.dart';
-import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/data/services/database_service.dart';
+import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/models/item.dart';
 
 class SyncService {
@@ -14,8 +13,17 @@ class SyncService {
   Future<void> syncPendingItems() async {
     final pendingOps = await _queueService.getPendingOp();
 
-    for (var op in pendingOps) {
+    for (final op in pendingOps) {
       try {
+        if (op.operation == 'delete') {
+          await _queueService.editQueue(id: op.id!, status: 'done');
+          continue;
+        }
+
+        if (op.payload == null) {
+          throw Exception('Payload is null');
+        }
+
         final data = jsonDecode(op.payload!);
         final item = Item.fromDbmap(data);
 
@@ -26,10 +34,15 @@ class SyncService {
             syncStatus: 'synced',
           );
           await _databaseService.updateItem(syncedItem);
-        }
+        } else if (op.operation == 'update') {
+          final localItem = await _databaseService.getItemById(op.localId);
+          final effRemoteId = op.remoteId ?? localItem?.remoteId;
 
-        else if (op.operation == 'update') {
-          final itemUp=item.copyWith(remoteId: op.remoteId);
+          if (effRemoteId == null) {
+            throw Exception('Remote ID is null');
+          }
+
+          final itemUp = item.copyWith(remoteId: effRemoteId);
           final remoteItem = await _apiService.updateItem(itemUp);
           final syncedItem = item.copyWith(
             remoteId: remoteItem.remoteId,
@@ -37,11 +50,11 @@ class SyncService {
           );
           await _databaseService.updateItem(syncedItem);
         }
+
         await _queueService.editQueue(
           id: op.id!,
           status: 'done',
         );
-
       } catch (e) {
         await _queueService.editQueue(
           id: op.id!,

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:inevntory_management/core/errors/error_mapper.dart';
 import 'package:inevntory_management/data/repositories/item_repo.dart';
+import 'package:inevntory_management/data/services/sync_service.dart';
 import 'package:inevntory_management/models/item.dart';
 
 class ItemProvider extends ChangeNotifier {
   final ItemRepo itemrepo;
+  final SyncService syncService = SyncService();
   ItemProvider({required this.itemrepo});
   bool _isloading = false;
   List<Item> _itemList = [];
@@ -48,6 +50,7 @@ class ItemProvider extends ChangeNotifier {
     setLoading(true);
     try {
       await itemrepo.addItem(item);
+      await syncService.syncPendingItems();
       await getItems();
       _errormsg = '';
       // return true;
@@ -64,6 +67,7 @@ class ItemProvider extends ChangeNotifier {
     setLoading(true);
     try {
       await itemrepo.updateItem(item);
+      await syncService.syncPendingItems();
       await getItems();
       _errormsg = '';
       // return true;
@@ -80,6 +84,7 @@ class ItemProvider extends ChangeNotifier {
     setLoading(true);
     try {
       await itemrepo.deleteItem(id);
+      await syncService.syncPendingItems();
       await getItems();
     } catch (e) {
       final failure = ErrorMapper.map(e);
@@ -88,4 +93,15 @@ class ItemProvider extends ChangeNotifier {
       setLoading(false);
     }
   }
+  Future<void> syncItems() async {
+  setLoading(true);
+  try {
+    await syncService.syncPendingItems();
+    await loadItems();
+  } catch (e) {
+    _errormsg = ErrorMapper.map(e).message;
+  } finally {
+    setLoading(false);
+  }
+}
 }

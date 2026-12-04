@@ -106,7 +106,7 @@ class DetailItem extends StatelessWidget {
                             );
                           },
                         ),
-                        IconButton(icon: Icon(Icons.sync, color: Colors.blue,),onPressed: (){},),
+                        IconButton(icon: Icon(Icons.sync, color: Colors.blue,),onPressed: (){context.read<ItemProvider>().syncItems();},),
                         IconButton(
                           icon: Icon(Icons.delete, color: Colors.red, size: 24),
                           onPressed: () {

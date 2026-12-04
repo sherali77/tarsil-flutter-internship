@@ -126,9 +126,9 @@ class DatabaseService {
     }
   }
 
-  Future<Item?> getItemById(String localId) async {
+  Future<Item?> getItemById(String localId, {DatabaseExecutor? executor}) async {
     try {
-      final db = await DatabaseService.instance.database;
+      final db = executor?? await DatabaseService.instance.database;
       await db.query(
         DatabaseService.tableName,
         where: "localId=?",

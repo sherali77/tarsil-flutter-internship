@@ -64,7 +64,7 @@ class ItemRepo {
       final queueItem = SyncQueueModel(
         localId: item.localId,
         remoteId: item.remoteId,
-        operation: 'updating',
+        operation: 'update',
         payload: jsonEncode(item.toApimap()),
       );
       final db = await DatabaseService.instance.database;
@@ -86,21 +86,44 @@ class ItemRepo {
     }
   }
 
-  Future<void> deleteItem(String localId) async {
-    try {
-      final db = await DatabaseService.instance.database;
-      await db.transaction((txn) async {
-        await DatabaseService.instance.deleteItem(localId, executor: txn);
-        await _queueService.deleteOp(int.parse(localId));
-      });
-    } on AppExceptions {
-      rethrow;
-    } catch (e, stackTrace) {
-      throw UnexpectedExeption(
-        message: "failed to delete item",
-        orignalError: e,
-        stackTrace: stackTrace,
+ Future<void> deleteItem(String localId) async {
+  try {
+    final db = await DatabaseService.instance.database;
+
+    await db.transaction((txn) async {
+      final item = await DatabaseService.instance.getItemById(
+        localId,
+        executor: txn,
       );
-    }
+      if (item == null) {
+        throw UnexpectedExeption(
+          message: 'Item not found',
+        );
+      }
+      final queueItem = SyncQueueModel(
+        localId: item.localId,
+        remoteId: item.remoteId,
+        operation: 'delete',
+        payload: jsonEncode(item.toDbmap()),
+        status: 'pending',
+      );
+      await _queueService.addtoQueue(
+        queueItem,
+        executor: txn,
+      );
+      await DatabaseService.instance.deleteItem(
+        localId,
+        executor: txn,
+      );
+    });
+  } on AppExceptions {
+    rethrow;
+  } catch (e, stackTrace) {
+    throw UnexpectedExeption(
+      message: 'Failed to delete item',
+      orignalError: e,
+      stackTrace: stackTrace,
+    );
   }
+}
 }
