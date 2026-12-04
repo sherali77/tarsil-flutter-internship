@@ -142,6 +142,7 @@ class DatabaseService {
         stackTrace: stackTrace,
       );
     }
+    return null;
   }
   Future<void> addItem(Item item, {DatabaseExecutor? executor}) async {
     try {
