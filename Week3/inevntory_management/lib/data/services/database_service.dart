@@ -128,13 +128,17 @@ class DatabaseService {
 
   Future<Item?> getItemById(String localId, {DatabaseExecutor? executor}) async {
     try {
-      final db = executor?? await DatabaseService.instance.database;
-      await db.query(
+      final db = executor ?? await DatabaseService.instance.database;
+      final maps = await db.query(
         DatabaseService.tableName,
         where: "localId=?",
         whereArgs: [localId],
         limit: 1,
       );
+      if (maps.isNotEmpty) {
+        return Item.fromDbmap(maps.first);
+      }
+      return null;
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
         message: "failed to retrieve item",
@@ -142,7 +146,6 @@ class DatabaseService {
         stackTrace: stackTrace,
       );
     }
-    return null;
   }
   Future<void> addItem(Item item, {DatabaseExecutor? executor}) async {
     try {

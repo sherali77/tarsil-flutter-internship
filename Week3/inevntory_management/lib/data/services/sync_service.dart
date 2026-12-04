@@ -16,6 +16,7 @@ class SyncService {
     for (final op in pendingOps) {
       try {
         if (op.operation == 'delete') {
+          _apiService.deleteItem(op.remoteId!);
           await _queueService.editQueue(id: op.id!, status: 'done');
           continue;
         }
@@ -51,16 +52,14 @@ class SyncService {
           await _databaseService.updateItem(syncedItem);
         }
 
-        await _queueService.editQueue(
-          id: op.id!,
-          status: 'done',
-        );
+        await _queueService.editQueue(id: op.id!, status: 'done');
       } catch (e) {
         await _queueService.editQueue(
           id: op.id!,
           status: 'failed',
           lastError: e.toString(),
         );
+        print('Error syncing item with localId ${op.localId}: $e');
       }
     }
   }

@@ -1,13 +1,10 @@
 import 'dart:convert';
 
-import 'package:inevntory_management/core/errors/app_exceptions.dart';
-import 'package:inevntory_management/data/services/database_service.dart';
 import 'package:inevntory_management/data/services/http_client.dart';
 
 import 'dart:async';
 
 import 'package:inevntory_management/models/item.dart';
-import 'package:sqflite/sqflite.dart';
 
 class ApiService {
   static final ApiService instance = ApiService._internal();
@@ -21,27 +18,12 @@ class ApiService {
     return data.map((item) => Item.fromApimap(item,  localId: item['clientId']?.toString() ?? item['id'].toString())).toList();
   }
 
-  Future<Item?> getItemById(String localId, {DatabaseExecutor? executor}) async {
-    try {
-      final db = executor ?? await DatabaseService.instance.database;
-      final maps = await db.query(
-        DatabaseService.tableName,
-        where: "localId=?",
-        whereArgs: [localId],
-        limit: 1,
-      );
-      if (maps.isNotEmpty) {
-        return Item.fromDbmap(maps.first);
-      }
-      return null;
-    } on DatabaseException catch (e, stackTrace) {
-      throw DataBaseException(
-        message: "failed to retrieve item",
-        orignalError: e,
-        stackTrace: stackTrace,
-      );
-    }
+  Future<Item> getItemById(String id) async {
+    final response = await _client.get('$baseUrl/items/$id');
+    final data = jsonDecode(response.body);
+    return Item.fromApimap(data,localId: id);
   }
+
   Future<Item> addItem(Item item) async {
     final response = await _client.post('$baseUrl/items', item.toApimap());
     final data = jsonDecode(response.body);

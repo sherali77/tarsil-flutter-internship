@@ -27,7 +27,7 @@ class ItemRepo {
         localId: item.localId,
         remoteId: item.remoteId,
         operation: 'create',
-        payload: jsonEncode(item.toApimap()),
+        payload: jsonEncode(item.toDbmap()),
       );
       final db = await DatabaseService.instance.database;
       await db.transaction((txn) async {
@@ -65,7 +65,7 @@ class ItemRepo {
         localId: item.localId,
         remoteId: item.remoteId,
         operation: 'update',
-        payload: jsonEncode(item.toApimap()),
+        payload: jsonEncode(item.toDbmap()),
       );
       final db = await DatabaseService.instance.database;
       await db.transaction((txn) async {

@@ -78,7 +78,7 @@ class Item {
   factory Item.fromDbmap(Map<String, dynamic> map) {
     return Item(
       localId: map['localId'].toString(),
-      remoteId: map['remoteId'].toString(),
+      remoteId: map['remoteId']?.toString(),
       name: map['name'],
       sku: map['sku'],
       price: (map['price'] as num).toInt(),
