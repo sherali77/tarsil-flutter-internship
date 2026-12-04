@@ -20,24 +20,28 @@ class SyncQueueService {
     }
   }
 
-  Future<List<SyncQueueModel>> getPendingOp() async {
-    try {
-      final db = await DatabaseService.instance.database;
-      final result = await db.query(
-        'sync_queue',
-        where: 'status=?',
-        whereArgs: ['pending'],
-        orderBy: 'createdAt ASC',
-      );
-      return result.map((item) => SyncQueueModel.fromMap(item)).toList();
-    } on DatabaseException catch (e, stackTrace) {
-      throw DataBaseException(
-        message: "failed to get pending",
-        orignalError: e,
-        stackTrace: stackTrace,
-      );
-    }
+Future<List<SyncQueueModel>> getPendingOp() async {
+  try {
+    final db = await DatabaseService.instance.database;
+
+    final result = await db.query(
+      'sync_queue',
+      where: 'status IN (?, ?)',
+      whereArgs: ['pending', 'failed'],
+      orderBy: 'createdAt ASC',
+    );
+    return result
+        .map((item) => SyncQueueModel.fromMap(item))
+        .toList();
+
+  } on DatabaseException catch (e, stackTrace) {
+    throw DataBaseException(
+      message: "failed to get pending",
+      orignalError: e,
+      stackTrace: stackTrace,
+    );
   }
+}
 
   Future<void> editQueue({
     required int id,

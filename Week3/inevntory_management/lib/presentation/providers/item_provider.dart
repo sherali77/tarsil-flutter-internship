@@ -93,15 +93,18 @@ class ItemProvider extends ChangeNotifier {
       setLoading(false);
     }
   }
+
   Future<void> syncItems() async {
-  setLoading(true);
-  try {
-    await syncService.syncPendingItems();
-    await loadItems();
-  } catch (e) {
-    _errormsg = ErrorMapper.map(e).message;
-  } finally {
-    setLoading(false);
+    setLoading(true);
+
+    try {
+      await syncService.syncPendingItems();
+      _itemList = await itemrepo.getAllItems();
+      _errormsg = '';
+    } catch (e) {
+      _errormsg = ErrorMapper.map(e).message;
+    } finally {
+      setLoading(false);
+    }
   }
-}
 }

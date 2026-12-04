@@ -16,7 +16,7 @@ class SyncService {
     for (final op in pendingOps) {
       try {
         if (op.operation == 'delete') {
-          _apiService.deleteItem(op.remoteId!);
+          await _apiService.deleteItem(op.remoteId!);
           await _queueService.editQueue(id: op.id!, status: 'done');
           continue;
         }
@@ -27,7 +27,7 @@ class SyncService {
 
         final data = jsonDecode(op.payload!);
         final item = Item.fromDbmap(data);
-
+        
         if (op.operation == 'create') {
           final remoteItem = await _apiService.addItem(item);
           final syncedItem = item.copyWith(
@@ -37,21 +37,21 @@ class SyncService {
           await _databaseService.updateItem(syncedItem);
         } else if (op.operation == 'update') {
           final localItem = await _databaseService.getItemById(op.localId);
+
           final effRemoteId = op.remoteId ?? localItem?.remoteId;
 
           if (effRemoteId == null) {
-            throw Exception('Remote ID is null');
+            throw Exception('Remote id is null');
           }
-
           final itemUp = item.copyWith(remoteId: effRemoteId);
           final remoteItem = await _apiService.updateItem(itemUp);
           final syncedItem = item.copyWith(
             remoteId: remoteItem.remoteId,
             syncStatus: 'synced',
           );
+
           await _databaseService.updateItem(syncedItem);
         }
-
         await _queueService.editQueue(id: op.id!, status: 'done');
       } catch (e) {
         await _queueService.editQueue(
@@ -59,7 +59,14 @@ class SyncService {
           status: 'failed',
           lastError: e.toString(),
         );
-        print('Error syncing item with localId ${op.localId}: $e');
+        if (op.operation != 'delete') {
+          final localItem = await _databaseService.getItemById(op.localId);
+          if (localItem != null) {
+            await _databaseService.updateItem(
+              localItem.copyWith(syncStatus: 'failed'),
+            );
+          }
+        }
       }
     }
   }
