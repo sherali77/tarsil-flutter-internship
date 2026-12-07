@@ -11,26 +11,32 @@ class HttpClient {
   HttpClient._internal();
   final http.Client _client = http.Client();
 
-  void handleResponse(http.Response response) {
-    switch (response.statusCode) {
-      case 200:
-      case 201:
-      case 204:
-        return;
-      case 400:
-        throw ValidationException(message: "Bad request");
-      case 403:
-        throw ForbiddenException(message: "Not accessible");
-      case 404:
-        throw NotFoundException(message: "Page Not found");
-      case 408:
-        throw TimeOutException(message: "Request time out");
-      case 409:
-        throw ConflictExceptions(message: "Alredy exists");
-      default:
-        throw ServerException(message: "Check your connection");
-    }
+ void handleResponse(http.Response response) {
+  final code = response.statusCode;
+  if (code >= 200 && code < 300) return;
+
+  switch (code) {
+    case 400:
+    case 422:
+      throw ValidationException(message: "Server rejected the data");
+    case 401:
+    case 403:
+      throw ForbiddenException(message: "Not allowed to access this");
+    case 404:
+      throw NotFoundException(message: "Item not found on server");
+    case 408:
+      throw TimeOutException(message: "Request time out");
+    case 409:
+      throw ConflictExceptions(message: "Already exists");
+    case 429:
+      throw ServerException(message: "Too many requests, try again in a moment");
+    default:
+      if (code >= 500) {
+        throw ServerException(message: "Server error ($code), try again later");
+      }
+      throw ServerException(message: "Unexpected response ($code)");
   }
+}
 
   Future<http.Response> get(String url) async {
     try {

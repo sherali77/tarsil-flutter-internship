@@ -10,8 +10,8 @@ class ErrorMapper {
       return DatabaseFailure("Failed to access database");
     }
     if (error is ServerException) {
-      return ServerFailure("server issue occured");
-    }
+      return ServerFailure(error.message);
+}
     if (error is TimeOutException) {
       return TimeOutFailure("Reques Timeout!");
     }
