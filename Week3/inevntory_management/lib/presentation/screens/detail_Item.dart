@@ -106,7 +106,24 @@ class DetailItem extends StatelessWidget {
                             );
                           },
                         ),
-                        IconButton(icon: Icon(Icons.sync, color: Colors.blue,),onPressed: (){context.read<ItemProvider>().syncItems();},),
+                        IconButton(
+                          icon: Icon(Icons.sync, color: Colors.blue),
+                          onPressed: () async {
+                            final provider = context.read<ItemProvider>();
+                            await provider.syncItems();
+                            if (!context.mounted) return;
+                            final error = provider.errormsg;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  error != null && error.isNotEmpty
+                                      ? error
+                                      : 'Sync completed',
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                         IconButton(
                           icon: Icon(Icons.delete, color: Colors.red, size: 24),
                           onPressed: () {

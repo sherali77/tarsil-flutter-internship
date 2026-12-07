@@ -37,7 +37,7 @@ class ItemProvider extends ChangeNotifier {
     setLoading(true);
     try {
       await getItems();
-      _errormsg = "";
+      _errormsg = null;
     } catch (e) {
       final faliure = ErrorMapper.map(e);
       _errormsg = faliure.message;
@@ -51,14 +51,12 @@ class ItemProvider extends ChangeNotifier {
     try {
       await itemrepo.addItem(item);
       await syncService.syncPendingItems();
-      await getItems();
-      _errormsg = '';
-      // return true;
+      _errormsg = null;
     } catch (e) {
       final failure = ErrorMapper.map(e);
       _errormsg = failure.message;
-      // return false;
     } finally {
+      await getItems();
       setLoading(false);
     }
   }
@@ -68,14 +66,12 @@ class ItemProvider extends ChangeNotifier {
     try {
       await itemrepo.updateItem(item);
       await syncService.syncPendingItems();
-      await getItems();
-      _errormsg = '';
-      // return true;
+      _errormsg = null;
     } catch (e) {
       final failure = ErrorMapper.map(e);
       _errormsg = failure.message;
-      // return false;
     } finally {
+      await getItems();
       setLoading(false);
     }
   }
@@ -85,25 +81,25 @@ class ItemProvider extends ChangeNotifier {
     try {
       await itemrepo.deleteItem(id);
       await syncService.syncPendingItems();
-      await getItems();
+      _errormsg = null;
     } catch (e) {
       final failure = ErrorMapper.map(e);
       _errormsg = failure.message;
     } finally {
+      await getItems();
       setLoading(false);
     }
   }
 
   Future<void> syncItems() async {
     setLoading(true);
-
     try {
       await syncService.syncPendingItems();
-      _itemList = await itemrepo.getAllItems();
-      _errormsg = '';
+      _errormsg = null;
     } catch (e) {
       _errormsg = ErrorMapper.map(e).message;
     } finally {
+      await getItems();
       setLoading(false);
     }
   }

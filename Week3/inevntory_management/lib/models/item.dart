@@ -55,7 +55,7 @@ class Item {
   }) {
     return Item(
       localId: localId,
-      remoteId: map['id']?.toString(),
+      remoteId: (map['id'] ?? map['localId'])?.toString(),
       name: map['name'],
       sku: map['sku'],
       price: (map['price'] as num).toInt(),

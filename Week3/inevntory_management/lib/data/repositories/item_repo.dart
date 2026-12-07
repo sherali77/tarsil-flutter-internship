@@ -61,15 +61,16 @@ class ItemRepo {
 
   Future<void> updateItem(Item item) async {
     try {
+      final pendingItem = item.copyWith(syncStatus: 'pending');
       final queueItem = SyncQueueModel(
-        localId: item.localId,
-        remoteId: item.remoteId,
+        localId: pendingItem.localId,
+        remoteId: pendingItem.remoteId,
         operation: 'update',
-        payload: jsonEncode(item.toDbmap()),
+        payload: jsonEncode(pendingItem.toDbmap()),
       );
       final db = await DatabaseService.instance.database;
       await db.transaction((txn) async {
-        await DatabaseService.instance.updateItem(item, executor: txn);
+        await DatabaseService.instance.updateItem(pendingItem, executor: txn);
         await _queueService.addtoQueue(
           queueItem,
           executor: txn,
@@ -107,10 +108,15 @@ class ItemRepo {
         payload: jsonEncode(item.toDbmap()),
         status: 'pending',
       );
-      await _queueService.addtoQueue(
-        queueItem,
-        executor: txn,
-      );
+      if (item.remoteId == null || item.remoteId!.isEmpty) {
+        await _queueService.deletePendingForLocalId(item.localId, executor: txn);
+      } else {
+        await _queueService.deletePendingUpdatesForLocalId(
+          item.localId,
+          executor: txn,
+        );
+        await _queueService.addtoQueue(queueItem, executor: txn);
+      }
       await DatabaseService.instance.deleteItem(
         localId,
         executor: txn,
@@ -127,3 +133,4 @@ class ItemRepo {
   }
 }
 }
+

@@ -9,7 +9,12 @@ class SyncQueueService {
     DatabaseExecutor? executor,
   }) async {
     try {
-      final db = executor ?? await DatabaseService.instance.database;
+      DatabaseExecutor db;
+      if (executor != null) {
+        db = executor;
+      } else {
+        db = await DatabaseService.instance.database;
+      }
       await db.insert('sync_queue', qitem.toMap());
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
@@ -20,28 +25,94 @@ class SyncQueueService {
     }
   }
 
-Future<List<SyncQueueModel>> getPendingOp() async {
-  try {
-    final db = await DatabaseService.instance.database;
+  Future<List<SyncQueueModel>> getPendingOp() async {
+    try {
+      final db = await DatabaseService.instance.database;
 
-    final result = await db.query(
-      'sync_queue',
-      where: 'status IN (?, ?)',
-      whereArgs: ['pending', 'failed'],
-      orderBy: 'createdAt ASC',
-    );
-    return result
-        .map((item) => SyncQueueModel.fromMap(item))
-        .toList();
-
-  } on DatabaseException catch (e, stackTrace) {
-    throw DataBaseException(
-      message: "failed to get pending",
-      orignalError: e,
-      stackTrace: stackTrace,
-    );
+      final result = await db.query(
+        'sync_queue',
+        where: 'status IN (?, ?)',
+        whereArgs: ['pending', 'failed'],
+        orderBy: 'createdAt ASC, id ASC',
+      );
+      return result.map((item) => SyncQueueModel.fromMap(item)).toList();
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: "failed to get pending",
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
   }
-}
+
+  Future<void> deletePendingForLocalId(
+    String localId, {
+    DatabaseExecutor? executor,
+  }) async {
+    try {
+      DatabaseExecutor db;
+      if (executor != null) {
+        db = executor;
+      } else {
+        db = await DatabaseService.instance.database;
+      }
+      await db.delete(
+        'sync_queue',
+        where: 'localId = ? AND operation IN (?, ?) AND status IN (?, ?)',
+        whereArgs: [localId, 'create', 'update', 'pending', 'failed'],
+      );
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: 'failed to remove unsynced operations',
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<void> deletePendingUpdatesForLocalId(
+    String localId, {
+    DatabaseExecutor? executor,
+  }) async {
+    try {
+      DatabaseExecutor db;
+      if (executor != null) {
+        db = executor;
+      } else {
+        db = await DatabaseService.instance.database;
+      }
+      await db.delete(
+        'sync_queue',
+        where: 'localId = ? AND operation = ? AND status IN (?, ?)',
+        whereArgs: [localId, 'update', 'pending', 'failed'],
+      );
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: 'failed to remove pending updates',
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<bool> pendingOpsForLocalId(String localId) async {
+    try {
+      final db = await DatabaseService.instance.database;
+      final result = await db.query(
+        'sync_queue',
+        where: 'localId = ? AND status IN (?, ?)',
+        whereArgs: [localId, 'pending', 'failed'],
+        limit: 1,
+      );
+      return result.isNotEmpty;
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: 'failed to check pending operations',
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
 
   Future<void> editQueue({
     required int id,
@@ -50,7 +121,12 @@ Future<List<SyncQueueModel>> getPendingOp() async {
     DatabaseExecutor? executor,
   }) async {
     try {
-      final db = executor ?? await DatabaseService.instance.database;
+      DatabaseExecutor db;
+      if (executor != null) {
+        db = executor;
+      } else {
+        db = await DatabaseService.instance.database;
+      }
       await db.update(
         'sync_queue',
         {'status': status, 'lastError': lastError},
@@ -68,7 +144,12 @@ Future<List<SyncQueueModel>> getPendingOp() async {
 
   Future<void> deleteOp(int id, {DatabaseExecutor? executor}) async {
     try {
-      final db = executor ?? await DatabaseService.instance.database;
+      DatabaseExecutor db;
+      if (executor != null) {
+        db = executor;
+      } else {
+        db = await DatabaseService.instance.database;
+      }
       await db.delete('sync_queue', where: 'id=?', whereArgs: [id]);
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(

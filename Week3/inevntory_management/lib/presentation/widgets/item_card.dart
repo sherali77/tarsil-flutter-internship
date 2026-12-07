@@ -17,7 +17,7 @@ class ItemCard extends StatelessWidget {
       child: ListTile(
         leading: CircleAvatar(backgroundColor: const Color.fromARGB(255, 125, 124, 124), child: Text('${index+1}',style: TextStyle(color: Colors.white),),),
         title: Text(item.name, style: TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text("${item.stock}"),
+        subtitle: Text("Stock: ${item.stock} • ${item.syncStatus}"),
         trailing: Text(
           "\$ ${item.price}",
           style: TextStyle(fontWeight: FontWeight.bold),

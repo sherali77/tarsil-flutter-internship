@@ -28,6 +28,7 @@ class DeleteDialog {
                     backgroundColor: Colors.red,
                   ),
                 );
+                if (!context.mounted) return;
                 Navigator.pop(context);
               },
               child: Text(

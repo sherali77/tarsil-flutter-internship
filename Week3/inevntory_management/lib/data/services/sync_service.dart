@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:inevntory_management/core/errors/app_exceptions.dart';
 import 'package:inevntory_management/data/services/api_service.dart';
 import 'package:inevntory_management/data/services/database_service.dart';
 import 'package:inevntory_management/data/services/sync_queue_service.dart';
@@ -9,65 +10,125 @@ class SyncService {
   final _queueService = SyncQueueService();
   final _apiService = ApiService();
   final _databaseService = DatabaseService.instance;
+  bool _isSyncing = false;
 
   Future<void> syncPendingItems() async {
-    final pendingOps = await _queueService.getPendingOp();
+    if (_isSyncing) return;
+    _isSyncing = true;
+    Object? firstError;
 
-    for (final op in pendingOps) {
-      try {
-        if (op.operation == 'delete') {
-          await _apiService.deleteItem(op.remoteId!);
-          await _queueService.editQueue(id: op.id!, status: 'done');
-          continue;
-        }
+    try {
+      final pendingOps = await _queueService.getPendingOp();
 
-        if (op.payload == null) {
-          throw Exception('Payload is null');
-        }
-
-        final data = jsonDecode(op.payload!);
-        final item = Item.fromDbmap(data);
-        
-        if (op.operation == 'create') {
-          final remoteItem = await _apiService.addItem(item);
-          final syncedItem = item.copyWith(
-            remoteId: remoteItem.remoteId,
-            syncStatus: 'synced',
-          );
-          await _databaseService.updateItem(syncedItem);
-        } else if (op.operation == 'update') {
-          final localItem = await _databaseService.getItemById(op.localId);
-
-          final effRemoteId = op.remoteId ?? localItem?.remoteId;
-
-          if (effRemoteId == null) {
-            throw Exception('Remote id is null');
+      for (final op in pendingOps) {
+        try {
+          if (op.operation == 'delete') {
+            final remoteId = op.remoteId;
+            if (remoteId == null || remoteId.isEmpty) {
+              throw Exception('Remote id is missing for delete');
+            }
+            try {
+              await _apiService.deleteItem(remoteId);
+            } on NotFoundException {}
+            await _queueService.editQueue(id: op.id!, status: 'done');
+            continue;
           }
-          final itemUp = item.copyWith(remoteId: effRemoteId);
-          final remoteItem = await _apiService.updateItem(itemUp);
-          final syncedItem = item.copyWith(
-            remoteId: remoteItem.remoteId,
-            syncStatus: 'synced',
-          );
 
-          await _databaseService.updateItem(syncedItem);
-        }
-        await _queueService.editQueue(id: op.id!, status: 'done');
-      } catch (e) {
-        await _queueService.editQueue(
-          id: op.id!,
-          status: 'failed',
-          lastError: e.toString(),
-        );
-        if (op.operation != 'delete') {
-          final localItem = await _databaseService.getItemById(op.localId);
-          if (localItem != null) {
-            await _databaseService.updateItem(
-              localItem.copyWith(syncStatus: 'failed'),
-            );
+          if (op.payload == null) {
+            throw Exception('Payload is null');
+          }
+
+          final data = jsonDecode(op.payload!);
+          final queuedItem = Item.fromDbmap(data);
+
+          if (op.operation == 'create') {
+            final remoteItem = await _apiService.addItem(queuedItem);
+            await _queueService.editQueue(id: op.id!, status: 'done');
+
+            final currentLocal = await _databaseService.getItemById(op.localId);
+            if (currentLocal != null) {
+              final hasMore = await _queueService.pendingOpsForLocalId(
+                op.localId,
+              );
+              await _databaseService.updateItem(
+                currentLocal.copyWith(
+                  remoteId: remoteItem.remoteId,
+                  syncStatus: hasMore ? 'pending' : 'synced',
+                ),
+              );
+            }
+          } else if (op.operation == 'update') {
+            final localItem = await _databaseService.getItemById(op.localId);
+            String? remoteId;
+            if (op.remoteId != null && op.remoteId!.isNotEmpty) {
+              remoteId = op.remoteId;
+            } else if (localItem != null &&
+                localItem.remoteId != null &&
+                localItem.remoteId!.isNotEmpty) {
+              remoteId = localItem.remoteId;
+            }
+
+            if (remoteId == null || remoteId.isEmpty) {
+              throw Exception('Remote id is missing for update');
+            }
+
+            final itemToSync = queuedItem.copyWith(remoteId: remoteId);
+            final remoteItem = await _apiService.updateItem(itemToSync);
+            await _queueService.editQueue(id: op.id!, status: 'done');
+
+            if (localItem != null) {
+              final hasMore = await _queueService.pendingOpsForLocalId(
+                op.localId,
+              );
+              await _databaseService.updateItem(
+                localItem.copyWith(
+                  remoteId: remoteItem.remoteId ?? remoteId,
+                  syncStatus: hasMore ? 'pending' : 'synced',
+                ),
+              );
+            }
+          } else {
+            throw Exception('Unknown operation: ${op.operation}');
+          }
+        } catch (e) {
+          if (firstError == null) {
+            firstError = e;
+          }
+          bool isOffline = false;
+          if (e is NetworkException) {
+            isOffline = true;
+          } else if (e is TimeOutException) {
+            isOffline = true;
+          }
+          String newStatus;
+          if (isOffline) {
+            newStatus = 'pending';
+          } else {
+            newStatus = 'failed';
+          }
+          await _queueService.editQueue(
+            id: op.id!,
+            status: newStatus,
+            lastError: isOffline ? null : e.toString(),
+          );
+          if (op.operation != 'delete') {
+            final localItem = await _databaseService.getItemById(op.localId);
+            if (localItem != null) {
+              await _databaseService.updateItem(
+                localItem.copyWith(syncStatus: newStatus),
+              );
+            }
+          }
+          if (isOffline) {
+            break;
           }
         }
       }
+      if (firstError != null) {
+        throw firstError;
+      }
+    } finally {
+      _isSyncing = false;
     }
   }
 }

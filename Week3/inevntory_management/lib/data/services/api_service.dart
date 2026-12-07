@@ -15,7 +15,16 @@ class ApiService {
   Future<List<Item>> getAllItems() async {
     final response = await _client.get('$baseUrl/items');
     final List<dynamic> data = jsonDecode(response.body);
-    return data.map((item) => Item.fromApimap(item,  localId: item['clientId']?.toString() ?? item['id'].toString())).toList();
+    return data
+        .map(
+          (item) => Item.fromApimap(
+            item,
+            localId:
+                item['clientId']?.toString() ??
+                (item['id'] ?? item['localId']).toString(),
+          ),
+        )
+        .toList();
   }
 
   Future<Item> getItemById(String id) async {

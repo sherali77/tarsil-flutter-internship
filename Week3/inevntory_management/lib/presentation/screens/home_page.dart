@@ -35,6 +35,27 @@ class _HomeState extends State<HomePage> {
         ),
         centerTitle: true,
         backgroundColor: const Color.fromARGB(255, 69, 68, 68),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.sync, color: Colors.white),
+            tooltip: 'Sync Now',
+            onPressed: () async {
+              final provider = context.read<ItemProvider>();
+              await provider.syncItems();
+              if (!mounted) return;
+              final error = provider.errormsg;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    error != null && error.isNotEmpty
+                        ? error
+                        : 'Sync completed',
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body:Column(
       children: [
@@ -56,7 +77,9 @@ class _HomeState extends State<HomePage> {
             if (itemProvider.isLoading && itemList.isEmpty) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (itemProvider.errormsg != null && itemList.isEmpty) {
+            if (itemProvider.errormsg != null &&
+                itemProvider.errormsg!.isNotEmpty &&
+                itemList.isEmpty) {
               return Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -76,7 +99,7 @@ class _HomeState extends State<HomePage> {
             }
             return RefreshIndicator(
               onRefresh: () async {
-                await context.read<ItemProvider>().loadItems();
+                await context.read<ItemProvider>().syncItems();
               },
               child: ListView.builder(
                 itemCount: itemList.length,

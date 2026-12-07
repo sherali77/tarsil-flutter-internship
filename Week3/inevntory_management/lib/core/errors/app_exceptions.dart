@@ -4,6 +4,9 @@ abstract class AppExceptions implements Exception {
   final StackTrace? stackTrace;
 
   AppExceptions({required this.message, this.orignalError, this.stackTrace});
+
+  @override
+  String toString() => message;
 }
 
 class NetworkException extends AppExceptions {

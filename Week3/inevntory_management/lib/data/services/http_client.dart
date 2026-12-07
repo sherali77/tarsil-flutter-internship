@@ -43,6 +43,8 @@ class HttpClient {
       rethrow;
     } on SocketException {
       throw NetworkException(message: "Please check your internet connection");
+    } on http.ClientException {
+      throw NetworkException(message: "Please check your internet connection");
     } on TimeoutException {
       throw TimeOutException(message: "Request timeout");
     }
@@ -50,16 +52,20 @@ class HttpClient {
 
   Future<http.Response> post(String url, Map<String, dynamic> body) async {
     try {
-      final response = await _client.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(body),
-      );
+      final response = await _client
+          .post(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(Duration(seconds: 15));
       handleResponse(response);
       return response;
     } on AppExceptions {
       rethrow;
     } on SocketException {
+      throw NetworkException(message: "Please check your internet connection");
+    } on http.ClientException {
       throw NetworkException(message: "Please check your internet connection");
     } on TimeoutException {
       throw TimeOutException(message: "Request timeout");
@@ -68,16 +74,20 @@ class HttpClient {
 
   Future<http.Response> patch(String url, Map<String, dynamic> body) async {
     try {
-      final response = await _client.patch(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(body),
-      );
+      final response = await _client
+          .patch(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(Duration(seconds: 15));
       handleResponse(response);
       return response;
     } on AppExceptions {
       rethrow;
     } on SocketException {
+      throw NetworkException(message: "Please check your internet connection");
+    } on http.ClientException {
       throw NetworkException(message: "Please check your internet connection");
     } on TimeoutException {
       throw TimeOutException(message: "Request timeout");
@@ -86,12 +96,16 @@ class HttpClient {
 
   Future<http.Response> delete(String url) async {
     try {
-      final response = await _client.delete(Uri.parse(url));
+      final response = await _client
+          .delete(Uri.parse(url))
+          .timeout(Duration(seconds: 15));
       handleResponse(response);
       return response;
     } on AppExceptions {
       rethrow;
     } on SocketException {
+      throw NetworkException(message: "Please check your internet connection");
+    } on http.ClientException {
       throw NetworkException(message: "Please check your internet connection");
     } on TimeoutException {
       throw TimeOutException(message: "Request timeout");

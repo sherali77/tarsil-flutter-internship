@@ -7,7 +7,8 @@ class ItemValidator {
   }
 
   String? priceValidate(String? price) {
-    if (int.parse(price!) <= 0) {
+    final value = int.tryParse(price ?? '');
+    if (value == null || value <= 0) {
       return "Invalid price";
     }
     return null;
@@ -21,7 +22,8 @@ class ItemValidator {
   }
 
   String? stockValidate(String? stock) {
-    if (int.parse(stock!) < 0) {
+    final value = int.tryParse(stock ?? '');
+    if (value == null || value < 0) {
       return "Invalid stock entered";
     }
     return null;

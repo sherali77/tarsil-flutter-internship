@@ -45,10 +45,11 @@ class _CreateItemState extends State<CreateItem> {
     super.dispose();
   }
 
-  Future<void> _save() async {
+  Future<bool> _save() async {
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text("Please Enter valid states")));
+      return false;
     }
     final provider = context.read<ItemProvider>();
     final name = _nameController.text.trim();
@@ -72,9 +73,11 @@ class _CreateItemState extends State<CreateItem> {
         price: price,
         sku: sku,
         stock: stock,
+        updatedAt: DateTime.now(),
       );
       await provider.updateItem(updated);
     }
+    return true;
   }
 
   @override
@@ -97,8 +100,7 @@ class _CreateItemState extends State<CreateItem> {
         padding: EdgeInsets.all(15),
         child: Form(
           key: _formKey,
-          child: Expanded(
-            child: ListView(
+          child: ListView(
               children: [
                 TextFormField(
                   controller: _nameController,
@@ -164,14 +166,13 @@ class _CreateItemState extends State<CreateItem> {
                     ),
                   ),
                   onPressed: () async {
-                    await _save();
-                    if (!mounted) return;
+                    final saved = await _save();
+                    if (!saved || !mounted) return;
                     Navigator.pop(context);
                   },
                 ),
               ],
             ),
-          ),
         ),
       ),
     );
