@@ -31,8 +31,8 @@ class SyncQueueService {
 
       final result = await db.query(
         'sync_queue',
-        where: 'status IN (?, ?)',
-        whereArgs: ['pending', 'failed'],
+        where: 'status IN (?, ?, ?)',
+        whereArgs: ['pending', 'failed', 'syncing'],
         orderBy: 'createdAt ASC, id ASC',
       );
       return result.map((item) => SyncQueueModel.fromMap(item)).toList();
@@ -58,8 +58,8 @@ class SyncQueueService {
       }
       await db.delete(
         'sync_queue',
-        where: 'localId = ? AND operation IN (?, ?) AND status IN (?, ?)',
-        whereArgs: [localId, 'create', 'update', 'pending', 'failed'],
+        where: 'localId = ? AND operation IN (?, ?) AND status IN (?, ?, ?)',
+        whereArgs: [localId, 'create', 'update', 'pending', 'failed', 'syncing'],
       );
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
@@ -83,8 +83,8 @@ class SyncQueueService {
       }
       await db.delete(
         'sync_queue',
-        where: 'localId = ? AND operation = ? AND status IN (?, ?)',
-        whereArgs: [localId, 'update', 'pending', 'failed'],
+        where: 'localId = ? AND operation = ? AND status IN (?, ?, ?)',
+        whereArgs: [localId, 'update', 'pending', 'failed', 'syncing'],
       );
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
@@ -95,13 +95,16 @@ class SyncQueueService {
     }
   }
 
-  Future<bool> pendingOpsForLocalId(String localId) async {
+  Future<bool> pendingOpsForLocalId(
+    String localId, {
+    DatabaseExecutor? executor,
+  }) async {
     try {
-      final db = await DatabaseService.instance.database;
+      final db = executor ?? await DatabaseService.instance.database;
       final result = await db.query(
         'sync_queue',
-        where: 'localId = ? AND status IN (?, ?)',
-        whereArgs: [localId, 'pending', 'failed'],
+        where: 'localId = ? AND status IN (?, ?, ?)',
+        whereArgs: [localId, 'pending', 'failed', 'syncing'],
         limit: 1,
       );
       return result.isNotEmpty;

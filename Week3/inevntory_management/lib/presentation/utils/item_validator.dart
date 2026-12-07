@@ -7,8 +7,8 @@ class ItemValidator {
   }
 
   String? priceValidate(String? price) {
-    final value = int.tryParse(price ?? '');
-    if (value == null || value <= 0) {
+    final value = double.tryParse((price ?? '').trim());
+    if (value == null || value < 0) {
       return "Invalid price";
     }
     return null;

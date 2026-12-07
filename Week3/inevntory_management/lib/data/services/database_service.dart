@@ -36,7 +36,7 @@ class DatabaseService {
     $localIdColumn TEXT PRIMARY KEY NOT NULL,
     $remoteIdColumn TEXT,
     $nameColumn TEXT NOT NULL,
-    $priceColumn INT NOT NULL,
+    $priceColumn REAL NOT NULL,
     $skuColumn TEXT NOT NULL,
     $stockcolumn INT NOT NULL,
     $updatedAtColumn TEXT NOT NULL,
@@ -110,9 +110,9 @@ class DatabaseService {
   ''');
   }
 
-  Future<List<Item>> getAllItems() async {
+  Future<List<Item>> getAllItems({DatabaseExecutor? executor}) async {
     try {
-      final db = await DatabaseService.instance.database;
+      final db = executor ?? await DatabaseService.instance.database;
       final List<Map<String, dynamic>> maps = await db.query(
         DatabaseService.tableName,
       );
@@ -120,6 +120,36 @@ class DatabaseService {
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
         message: "failed to load items",
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<bool> skuExists(
+    String sku, {
+    String? excludeLocalId,
+    DatabaseExecutor? executor,
+  }) async {
+    try {
+      final db = executor ?? await DatabaseService.instance.database;
+      String where = 'LOWER(sku) = LOWER(?)';
+      List<Object?> args = [sku.trim()];
+      if (excludeLocalId != null) {
+        where = '$where AND localId != ?';
+        args.add(excludeLocalId);
+      }
+      final maps = await db.query(
+        DatabaseService.tableName,
+        columns: ['localId'],
+        where: where,
+        whereArgs: args,
+        limit: 1,
+      );
+      return maps.isNotEmpty;
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: "failed to check sku",
         orignalError: e,
         stackTrace: stackTrace,
       );

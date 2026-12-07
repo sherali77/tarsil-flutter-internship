@@ -96,12 +96,16 @@ class _HomeState extends State<HomePage> {
         child: Consumer<ItemProvider>(
           builder: (context, itemProvider, child) {
             List<Item> itemList = itemProvider.items;
-            if (itemProvider.isLoading && itemList.isEmpty) {
+            final failedDeletes = itemProvider.failedDeletes;
+            if (itemProvider.isLoading &&
+                itemList.isEmpty &&
+                failedDeletes.isEmpty) {
               return const Center(child: CircularProgressIndicator());
             }
             if (itemProvider.errormsg != null &&
                 itemProvider.errormsg!.isNotEmpty &&
-                itemList.isEmpty) {
+                itemList.isEmpty &&
+                failedDeletes.isEmpty) {
               return Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -116,29 +120,78 @@ class _HomeState extends State<HomePage> {
                 ],
               );
             }
-            if (itemList.isEmpty) {
-              return Center(child: EmptyState(message: "No Items yet"));
-            }
-            return RefreshIndicator(
-              onRefresh: () async {
-                await _refreshFromRemote();
-              },
-              child: ListView.builder(
-                itemCount: itemList.length,
-                itemBuilder: (context, index) {
-                  final item = itemList[index];
-                  return ItemCard(
-                    item: item,
-                    index: index,
-                    ontap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => DetailItem(item: item)),
-                      );
-                    },
-                  );
-                },
-              ),
+            return Column(
+              children: [
+                if (itemProvider.isSyncing) const LinearProgressIndicator(),
+                if (failedDeletes.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.error_outline, color: Colors.red),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${failedDeletes.length} delete failed to sync',
+                            style: const TextStyle(color: Colors.red),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            await itemProvider.syncItems();
+                            final error = itemProvider.errormsg;
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  error != null && error.isNotEmpty
+                                      ? error
+                                      : 'Sync completed',
+                                ),
+                              ),
+                            );
+                          },
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                Expanded(
+                  child: itemList.isEmpty
+                      ? Center(child: EmptyState(message: "No Items yet"))
+                      : RefreshIndicator(
+                          onRefresh: () async {
+                            await _refreshFromRemote();
+                          },
+                          child: ListView.builder(
+                            itemCount: itemList.length,
+                            itemBuilder: (context, index) {
+                              final item = itemList[index];
+                              return ItemCard(
+                                item: item,
+                                index: index,
+                                ontap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => DetailItem(item: item),
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                        ),
+                ),
+              ],
             );
           },
         ),

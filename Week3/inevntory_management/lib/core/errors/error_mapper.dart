@@ -11,28 +11,28 @@ class ErrorMapper {
     }
     if (error is ServerException) {
       return ServerFailure(error.message);
-}
+    }
     if (error is TimeOutException) {
-      return TimeOutFailure("Reques Timeout!");
+      return TimeOutFailure("Request Timeout!");
     }
     if (error is ForbiddenException) {
       return ForbiddenFailure("Forbidden to access");
     }
     if (error is ConflictExceptions) {
-      return ConflictFailure("Alredy exists");
+      return ConflictFailure(error.message);
     }
     if (error is ParsingException) {
-      return ParsingFailure("Conflict occurs");
+      return ParsingFailure("Failed to parse data");
     }
     if (error is UnexpectedExeption) {
-      return UnexpectedFailure("An unexpected error");
+      return UnexpectedFailure(error.message);
     }
     if (error is NotFoundException) {
-      return NotFoundFailure("Page not found");
+      return NotFoundFailure("Item not found on server");
     }
     if (error is ValidationException) {
-      return ValidationFailure("Validation error occured");
+      return ValidationFailure("Validation error occurred");
     }
-    return UnexpectedFailure("Unexpected error occurs");
+    return UnexpectedFailure("An unexpected error occurred");
   }
 }

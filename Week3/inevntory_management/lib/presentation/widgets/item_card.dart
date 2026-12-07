@@ -3,7 +3,7 @@ import 'package:inevntory_management/models/item.dart';
 
 class ItemCard extends StatelessWidget {
   final Item item;
-  final index;
+  final int index;
   final VoidCallback ontap;
   const ItemCard({super.key, required this.item, required this.ontap, required this.index});
   @override

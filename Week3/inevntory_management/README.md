@@ -18,12 +18,13 @@ The application follows a layered architecture using **Service → Repository �
   - Perform CRUD operations without an internet connection.
 
 - **Offline-First Synchronization**
-  - Save changes locally before syncing with the server.
-  - Maintain a persistent synchronization queue.
+  - Load local SQLite data first on app launch (works without internet).
+  - Save local changes first before syncing with the server.
+  - Maintain a persistent synchronization queue (`sync_queue` table).
   - Support Create, Update, and Delete operations.
-  - Manually synchronize data using the Sync Now feature.
-  - Track synchronization status.
-  - Retain failed operations for retry.
+  - Manually push pending changes using the **Sync Now** button.
+  - Pull and merge latest products from MockAPI (`refreshFromRemote`) without overwriting unsynced local changes.
+  - Keep operations as `pending` when offline/timed out, and mark `failed` only on technical errors for retry.
 
 - **API Integration**
   - Integrate with MockAPI.io.
@@ -107,14 +108,45 @@ Instead of depending on an internet connection for every operation, changes are 
 
 ### How Synchronization Works
 
-1. A user performs an inventory operation.
-2. The change is saved in the local SQLite database.
-3. A corresponding operation is added to the synchronization queue.
-4. When the internet is available, the user presses **Sync Now**.
-5. The SyncService fetches queued operations in their creation order.
-6. Each operation is sent to the remote API.
-7. After a successful API response, the queue operation is marked as completed.
-8. The local item's synchronization status is updated.
+1. A user performs an inventory operation (Add, Edit, or Delete).
+2. The change is saved in the local SQLite database inside a transaction.
+3. A corresponding operation is added to the `sync_queue` table.
+4. When the internet is available, pressing **Sync Now** runs `SyncService.syncPendingItems()`, which processes queued operations in FIFO order (`createdAt ASC, id ASC`).
+5. On a successful API response, the queue operation is marked `done` and the local item's `syncStatus` becomes `synced` (if no more operations remain for that item).
+6. If the device is offline or times out, the status stays `pending`; if a technical/API error occurs, it becomes `failed` and can be retried later.
+7. Pulling down to refresh (or tapping the **Refresh from server** icon) runs `refreshFromRemote()`: it pushes pending changes first, fetches items from MockAPI (`GET /items`), inserts new remote items, updates already-`synced` local items, and skips any local `pending`, `failed`, or pending-delete items.
+
+### Database Schema & Migration
+
+The SQLite database (`inventory.db`, current version `3`) contains two tables:
+
+#### 1. `inventory`
+| Column | Type | Purpose |
+|---|---|---|
+| `localId` | `TEXT PRIMARY KEY` | Client-generated UUID (`uuid` package) |
+| `remoteId` | `TEXT` (nullable) | ID assigned by MockAPI after `POST` |
+| `name` | `TEXT NOT NULL` | Product name |
+| `price` | `INT NOT NULL` | Numeric price (`> 0`) |
+| `sku` | `TEXT NOT NULL` | Product SKU code |
+| `stock` | `INT NOT NULL` | Quantity (`>= 0`) |
+| `updatedAt` | `TEXT NOT NULL` | ISO-8601 timestamp of last local change |
+| `syncStatus` | `TEXT NOT NULL` | `pending`, `synced`, or `failed` |
+
+#### 2. `sync_queue`
+| Column | Type | Purpose |
+|---|---|---|
+| `id` | `INTEGER PRIMARY KEY AUTOINCREMENT` | Queue row ID |
+| `localId` | `TEXT NOT NULL` | Links operation to local item |
+| `remoteId` | `TEXT` (nullable) | Remote MockAPI ID if known |
+| `operation` | `TEXT NOT NULL` | `create`, `update`, or `delete` |
+| `payload` | `TEXT` (nullable) | JSON snapshot of item data |
+| `status` | `TEXT NOT NULL` | `pending`, `failed`, or `done` |
+| `createdAt` | `TEXT NOT NULL` | ISO-8601 timestamp for FIFO ordering |
+| `lastError` | `TEXT` (nullable) | Last error message when failed |
+
+#### Schema Migration (`onUpgrade`)
+- **Version 1 → 2:** Rebuilt the `inventory` table to replace integer `id` with `localId` (`TEXT PRIMARY KEY`), added `remoteId` and `syncStatus`, copied existing rows (`'legacy-' || id`), and dropped the old table.
+- **Version 2 → 3:** Added the `sync_queue` table for persistent offline operations.
 
 ### Supported Queue Operations
 
@@ -151,7 +183,7 @@ lib/
 ├── core/
 │   └── errors/
 │       ├── app_exceptions.dart
-│       ├── failure.dart
+│       ├── faliure.dart
 │       └── error_mapper.dart
 │
 ├── data/
@@ -161,6 +193,7 @@ lib/
 │   └── services/
 │       ├── api_service.dart
 │       ├── database_service.dart
+│       ├── http_client.dart
 │       ├── sync_queue_service.dart
 │       └── sync_service.dart
 │
@@ -168,13 +201,23 @@ lib/
 │   ├── item.dart
 │   └── queue_model.dart
 │
-├── providers/
-│   └── item_provider.dart
+├── presentation/
+│   ├── providers/
+│   │   └── item_provider.dart
+│   ├── screens/
+│   │   ├── create_item.dart
+│   │   ├── detail_Item.dart
+│   │   └── home_page.dart
+│   ├── utils/
+│   │   ├── date_format.dart
+│   │   └── item_validator.dart
+│   └── widgets/
+│       ├── delete_dialog.dart
+│       ├── empty_state.dart
+│       └── item_card.dart
 │
 └── main.dart
 ```
-
-*Note: This is a representative structure. Folder and file names may vary depending on the latest project version.*
 
 ## Getting Started
 
@@ -215,27 +258,49 @@ flutter run
 
 The application uses MockAPI.io as its remote backend.
 
-Configure your MockAPI endpoint inside the API service:
+Base URL configured inside `ApiService`:
 
-```dart
-https://6b07e4b058419b87a4385a0.mockapi.io/api/Item
+```text
+https://6b07e4b058419b87a438c5a0.mockapi.io/api/Item
 ```
 
-Make sure your MockAPI resource and endpoint match the API service implementation.
+Resource endpoints used:
+- `GET /items` — Fetch all remote products
+- `POST /items` — Create a new product
+- `PATCH /items/:remoteId` — Update an existing product
+- `DELETE /items/:remoteId` — Delete a product
 
-## Testing the Offline-First Workflow
+*Note:* The MockAPI resource returns its generated ID in `localId` (for example `"16"`), so `Item.fromApimap` checks `(map['id'] ?? map['localId'])` to store the correct `remoteId`.
 
-You can test the synchronization process using these steps:
+## Testing & Verification
 
-1. Launch the application with an internet connection.
-2. Turn off the internet connection.
-3. Add, update, or delete inventory items.
-4. Verify that local database operations work.
-5. Close and reopen the application.
-6. Verify that locally saved data and queued operations persist.
-7. Reconnect to the internet.
-8. Press the Sync Now button.
-9. Verify that successful operations are reflected on the remote API.
+### Automated Checks
+Run the unit tests and static analyzer locally:
+
+```bash
+flutter analyze
+flutter test
+```
+
+### Manual Test Matrix
+
+| Scenario | Action | Expected Result | Status |
+|---|---|---|---|
+| Fresh install | Launch app with no local products | Clear empty state; no crash | [ ] Pass |
+| Local CRUD | Add, edit, and delete a product | List updates and persists after restart | [ ] Pass |
+| API refresh success | Refresh while online | Remote data saved locally and displayed | [ ] Pass |
+| API refresh failure | Refresh with internet disabled | Cached products stay visible; SnackBar error shown | [ ] Pass |
+| Offline write | Add/edit/delete while offline | Local operation succeeds; status stays `pending` | [ ] Pass |
+| App restart | Close app with pending work and reopen | Products and `pending` status remain available | [ ] Pass |
+| Sync success | Reconnect and press Sync Now | Queued operations sync and become `synced` | [ ] Pass |
+| Sync failure/retry | Trigger a server/404 failure, then retry | Status becomes `failed` and remains recoverable | [ ] Pass |
+| Validation | Submit empty name, price `<= 0`, or stock `< 0` | Invalid input rejected with form validation message | [ ] Pass |
+
+## Known Limitations (Idempotency & Prototype Scope)
+
+- **Duplicate `POST` Risk on Mid-Sync Crash:** If the app sends a `POST` request that succeeds on MockAPI, but the app closes or loses connection before saving the returned `remoteId` and marking the queue item `done`, retrying that `POST` will create a duplicate item on MockAPI. On the client side, the app generates a stable `localId` (UUID) and marks queue items `done` only after an HTTP `2xx` response, but full duplicate prevention requires **server-side idempotency key support**, which MockAPI does not provide.
+- **No Server-Side Conflict Resolution:** Updates use a simple last-sync-wins approach on the client, and `refreshFromRemote()` protects local `pending`/`failed` rows from being overwritten.
+- **Manual Sync Only:** Background sync (`WorkManager`) is intentionally out of scope for this prototype.
 
 ## Future Improvements
 

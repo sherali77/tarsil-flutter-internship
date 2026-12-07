@@ -3,7 +3,7 @@ class Item {
   final String? remoteId;
   final String name;
   final String sku;
-  final int price;
+  final double price;
   final int stock;
   final DateTime updatedAt;
   final String syncStatus;
@@ -24,7 +24,7 @@ class Item {
     String? remoteId,
     String? name,
     String? sku,
-    int? price,
+    double? price,
     int? stock,
     DateTime? updatedAt,
     String? syncStatus,
@@ -58,7 +58,7 @@ class Item {
       remoteId: (map['id'] ?? map['localId'])?.toString(),
       name: map['name'],
       sku: map['sku'],
-      price: (map['price'] as num).toInt(),
+      price: (map['price'] as num).toDouble(),
       stock: (map['stock'] as num).toInt(),
       updatedAt: map['updatedAt'] == null
           ? DateTime.now()
@@ -81,7 +81,7 @@ class Item {
       remoteId: map['remoteId']?.toString(),
       name: map['name'],
       sku: map['sku'],
-      price: (map['price'] as num).toInt(),
+      price: (map['price'] as num).toDouble(),
       stock: (map['stock'] as num).toInt(),
       updatedAt: DateTime.parse(map['updatedAt'].toString()),
       syncStatus: map['syncStatus'] ?? 'pending',

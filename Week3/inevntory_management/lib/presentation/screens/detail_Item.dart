@@ -66,12 +66,62 @@ class DetailItem extends StatelessWidget {
                       ),
                     ),
                     SizedBox(height: 10),
-                    Text(
-                      'stock: ${currentItem.stock}',
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          'stock: ${currentItem.stock}',
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          icon: const Icon(Icons.remove_circle_outline),
+                          tooltip: 'Decrease stock',
+                          onPressed: currentItem.stock > 0
+                              ? () async {
+                                  final provider = context.read<ItemProvider>();
+                                  final messenger =
+                                      ScaffoldMessenger.of(context);
+                                  await provider.updateItem(
+                                    currentItem.copyWith(
+                                      stock: currentItem.stock - 1,
+                                      updatedAt: DateTime.now(),
+                                    ),
+                                  );
+                                  if (provider.errormsg != null &&
+                                      provider.errormsg!.isNotEmpty) {
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(provider.errormsg!),
+                                      ),
+                                    );
+                                  }
+                                }
+                              : null,
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.add_circle_outline),
+                          tooltip: 'Increase stock',
+                          onPressed: () async {
+                            final provider = context.read<ItemProvider>();
+                            final messenger = ScaffoldMessenger.of(context);
+                            await provider.updateItem(
+                              currentItem.copyWith(
+                                stock: currentItem.stock + 1,
+                                updatedAt: DateTime.now(),
+                              ),
+                            );
+                            if (provider.errormsg != null &&
+                                provider.errormsg!.isNotEmpty) {
+                              messenger.showSnackBar(
+                                SnackBar(content: Text(provider.errormsg!)),
+                              );
+                            }
+                          },
+                        ),
+                      ],
                     ),
                     SizedBox(height: 10),
                     Chip(

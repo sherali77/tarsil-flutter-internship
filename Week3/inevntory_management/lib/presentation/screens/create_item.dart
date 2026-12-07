@@ -52,11 +52,13 @@ class _CreateItemState extends State<CreateItem> {
       return false;
     }
     final provider = context.read<ItemProvider>();
+    final messenger = ScaffoldMessenger.of(context);
     final name = _nameController.text.trim();
-    final price = int.parse(_priceController.text);
+    final price = double.parse(_priceController.text.trim());
     final sku = _skuController.text.trim();
-    final stock = int.parse(_stockController.text);
+    final stock = int.parse(_stockController.text.trim());
     final editing = widget.itemEdit;
+    bool savedLocally;
     if (editing == null) {
       final item = Item(
         localId: const Uuid().v4(),
@@ -66,7 +68,7 @@ class _CreateItemState extends State<CreateItem> {
         sku: sku,
         stock: stock,
       );
-      await provider.addItem(item);
+      savedLocally = await provider.addItem(item);
     } else {
       final updated = editing.copyWith(
         name: name,
@@ -75,9 +77,14 @@ class _CreateItemState extends State<CreateItem> {
         stock: stock,
         updatedAt: DateTime.now(),
       );
-      await provider.updateItem(updated);
+      savedLocally = await provider.updateItem(updated);
     }
-    return true;
+    if (provider.errormsg != null && provider.errormsg!.isNotEmpty) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(provider.errormsg!)),
+      );
+    }
+    return savedLocally;
   }
 
   @override
@@ -116,7 +123,7 @@ class _CreateItemState extends State<CreateItem> {
                 SizedBox(height: 10),
                 TextFormField(
                   controller: _priceController,
-                  keyboardType: TextInputType.number,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
                     labelText: "price",
                     filled: true,

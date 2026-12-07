@@ -5,8 +5,6 @@ import 'package:provider/provider.dart';
 class DeleteDialog {
   void showDeleteConfirmation(BuildContext context, String? itemId) {
     final provider = context.read<ItemProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-
     showDialog(
       context: context,
       builder: (BuildContext dialogContext) {
@@ -20,12 +18,19 @@ class DeleteDialog {
             ),
             TextButton(
               onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
                 Navigator.pop(dialogContext);
                 await provider.deleteItem(itemId!);
+                final error = provider.errormsg;
                 messenger.showSnackBar(
                   SnackBar(
-                    content: Text('Item deleted'),
-                    backgroundColor: Colors.red,
+                    content: Text(
+                      error != null && error.isNotEmpty
+                          ? error
+                          : 'Item deleted',
+                    ),
+                    backgroundColor:
+                        error != null && error.isNotEmpty ? Colors.red : null,
                   ),
                 );
                 if (!context.mounted) return;
