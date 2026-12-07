@@ -103,4 +103,29 @@ class ItemProvider extends ChangeNotifier {
       setLoading(false);
     }
   }
+
+  Future<void> refreshFromRemote() async {
+    setLoading(true);
+    String? error;
+    try {
+      try {
+        await syncService.syncPendingItems();
+      } catch (e) {
+        error = ErrorMapper.map(e).message;
+      }
+      try {
+        await itemrepo.refreshFromRemote();
+      } catch (e) {
+        error ??= ErrorMapper.map(e).message;
+      }
+      _errormsg = error;
+    } finally {
+      try {
+        await getItems();
+      } catch (e) {
+        _errormsg ??= ErrorMapper.map(e).message;
+      }
+      setLoading(false);
+    }
+  }
 }

@@ -1,12 +1,15 @@
 import 'dart:convert';
 import 'package:inevntory_management/core/errors/app_exceptions.dart';
+import 'package:inevntory_management/data/services/api_service.dart';
 import 'package:inevntory_management/data/services/database_service.dart';
 import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/models/item.dart';
 import 'package:inevntory_management/models/queue_model.dart';
+import 'package:uuid/uuid.dart';
 
 class ItemRepo {
   final SyncQueueService _queueService = SyncQueueService();
+  final ApiService _apiService = ApiService();
   Future<List<Item>> getAllItems() async {
     try {
       return await DatabaseService.instance.getAllItems();
@@ -132,5 +135,48 @@ class ItemRepo {
     );
   }
 }
+
+  Future<void> refreshFromRemote() async {
+    try {
+      final remoteItems = await _apiService.getAllItems();
+      final db = await DatabaseService.instance.database;
+      await db.transaction((txn) async {
+        final deleteIds = await _queueService.pendingDeleteRemoteIds(
+          executor: txn,
+        );
+        for (final remote in remoteItems) {
+          final remoteId = remote.remoteId;
+          if (remoteId == null ||
+              remoteId.isEmpty ||
+              deleteIds.contains(remoteId)) {
+            continue;
+          }
+          final local = await DatabaseService.instance.getItemByRemoteId(
+            remoteId,
+            executor: txn,
+          );
+          if (local == null) {
+            await DatabaseService.instance.addItem(
+              remote.copyWith(localId: const Uuid().v4(), syncStatus: 'synced'),
+              executor: txn,
+            );
+          } else if (local.syncStatus == 'synced') {
+            await DatabaseService.instance.updateItem(
+              remote.copyWith(localId: local.localId, syncStatus: 'synced'),
+              executor: txn,
+            );
+          }
+        }
+      });
+    } on AppExceptions {
+      rethrow;
+    } catch (e, stackTrace) {
+      throw UnexpectedExeption(
+        message: "failed to refresh items from remote",
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
 }
 

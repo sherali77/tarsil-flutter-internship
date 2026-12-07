@@ -24,6 +24,23 @@ class _HomeState extends State<HomePage> {
     });
   }
 
+  Future<void> _refreshFromRemote() async {
+    final provider = context.read<ItemProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    await provider.refreshFromRemote();
+    if (!mounted) return;
+    final error = provider.errormsg;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          error != null && error.isNotEmpty
+              ? 'Refresh failed: $error. Showing saved products.'
+              : 'Products refreshed',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -36,6 +53,11 @@ class _HomeState extends State<HomePage> {
         centerTitle: true,
         backgroundColor: const Color.fromARGB(255, 69, 68, 68),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.cloud_download, color: Colors.white),
+            tooltip: 'Refresh from server',
+            onPressed: _refreshFromRemote,
+          ),
           IconButton(
             icon: const Icon(Icons.sync, color: Colors.white),
             tooltip: 'Sync Now',
@@ -99,7 +121,7 @@ class _HomeState extends State<HomePage> {
             }
             return RefreshIndicator(
               onRefresh: () async {
-                await context.read<ItemProvider>().syncItems();
+                await _refreshFromRemote();
               },
               child: ListView.builder(
                 itemCount: itemList.length,

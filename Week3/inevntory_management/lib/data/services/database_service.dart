@@ -147,6 +147,31 @@ class DatabaseService {
       );
     }
   }
+
+  Future<Item?> getItemByRemoteId(
+    String remoteId, {
+    DatabaseExecutor? executor,
+  }) async {
+    try {
+      final db = executor ?? await DatabaseService.instance.database;
+      final maps = await db.query(
+        DatabaseService.tableName,
+        where: "remoteId=?",
+        whereArgs: [remoteId],
+        limit: 1,
+      );
+      if (maps.isNotEmpty) {
+        return Item.fromDbmap(maps.first);
+      }
+      return null;
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: "failed to retrieve item",
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
   Future<void> addItem(Item item, {DatabaseExecutor? executor}) async {
     try {
       final db = executor?? await DatabaseService.instance.database;

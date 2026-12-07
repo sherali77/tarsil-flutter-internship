@@ -177,4 +177,37 @@ class SyncQueueService {
       );
     }
   }
+
+  Future<Set<String>> pendingDeleteRemoteIds({
+    DatabaseExecutor? executor,
+  }) async {
+    try {
+      DatabaseExecutor db;
+      if (executor != null) {
+        db = executor;
+      } else {
+        db = await DatabaseService.instance.database;
+      }
+      final result = await db.query(
+        'sync_queue',
+        columns: ['remoteId'],
+        where: 'operation = ? AND status IN (?, ?) AND remoteId IS NOT NULL',
+        whereArgs: ['delete', 'pending', 'failed'],
+      );
+      final ids = <String>{};
+      for (final row in result) {
+        final remoteId = row['remoteId']?.toString();
+        if (remoteId != null && remoteId.isNotEmpty) {
+          ids.add(remoteId);
+        }
+      }
+      return ids;
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: "failed to get pending deletes",
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
 }
