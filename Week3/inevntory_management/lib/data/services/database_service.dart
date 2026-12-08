@@ -54,7 +54,7 @@ class DatabaseService {
         remoteId TEXT,
         name TEXT NOT NULL,
         price INTEGER NOT NULL,
-        sku TEXT NOT NULL,
+        sku TEXT NOT NULL  COLLATE NOCASE UNIQUE,
         stock INTEGER NOT NULL,
         updatedAt TEXT NOT NULL,
         syncStatus TEXT NOT NULL

@@ -42,6 +42,7 @@ class Item {
   }
 
   Map<String, dynamic> toApimap() => {
+    'clientId': localId,
     'name': name,
     'sku': sku,
     'price': price,

@@ -33,7 +33,8 @@ class SyncService {
               await _apiService.deleteItem(remoteId);
             } on NotFoundException {
               debugPrint(
-                  'Remote item not found for delete, marking as done for op id=${op.id}');
+                'Remote item not found for delete, marking as done for op id=${op.id}',
+              );
             }
             await _queueService.editQueue(id: op.id!, status: 'done');
             continue;
@@ -160,9 +161,7 @@ class SyncService {
               );
             }
           }
-          if (isOffline) {
-            break;
-          }
+          break;
         }
       }
       if (firstError != null) {

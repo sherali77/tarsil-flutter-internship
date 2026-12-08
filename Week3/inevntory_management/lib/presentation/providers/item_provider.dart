@@ -59,7 +59,6 @@ class ItemProvider extends ChangeNotifier {
     try {
       await itemrepo.addItem(item);
       savedLocally = true;
-      await syncService.syncPendingItems();
       _errormsg = null;
     } catch (e) {
       final failure = ErrorMapper.map(e);
@@ -79,7 +78,6 @@ class ItemProvider extends ChangeNotifier {
     try {
       await itemrepo.updateItem(item);
       savedLocally = true;
-      await syncService.syncPendingItems();
       _errormsg = null;
     } catch (e) {
       final failure = ErrorMapper.map(e);
@@ -97,7 +95,6 @@ class ItemProvider extends ChangeNotifier {
     setLoading(true);
     try {
       await itemrepo.deleteItem(id);
-      await syncService.syncPendingItems();
       _errormsg = null;
     } catch (e) {
       final failure = ErrorMapper.map(e);
@@ -110,47 +107,33 @@ class ItemProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> syncItems() async {
-    _isSyncing = true;
-    setLoading(true);
+  
+Future<void> syncItems() async {
+  if (_isSyncing) return;
+  _isSyncing = true;
+  setLoading(true);
+  String? errorMessage;
+
+  try {
     try {
       await syncService.syncPendingItems();
-      _errormsg = null;
     } catch (e) {
-      _errormsg = ErrorMapper.map(e).message;
-    } finally {
-      try {
-        await getItems();
-      } catch (_) {}
-      _isSyncing = false;
-      setLoading(false);
+      errorMessage = ErrorMapper.map(e).message;
     }
-  }
-
-  Future<void> refreshFromRemote() async {
-    _isSyncing = true;
-    setLoading(true);
-    String? error;
     try {
-      try {
-        await syncService.syncPendingItems();
-      } catch (e) {
-        error = ErrorMapper.map(e).message;
-      }
-      try {
-        await itemrepo.refreshFromRemote();
-      } catch (e) {
-        error ??= ErrorMapper.map(e).message;
-      }
-      _errormsg = error;
-    } finally {
-      try {
-        await getItems();
-      } catch (e) {
-        _errormsg ??= ErrorMapper.map(e).message;
-      }
-      _isSyncing = false;
-      setLoading(false);
+      await itemrepo.refreshFromRemote();
+    } catch (e) {
+      errorMessage ??= ErrorMapper.map(e).message;
     }
+    _errormsg = errorMessage;
+  } finally {
+    try {
+      await getItems();
+    } catch (e) {
+      _errormsg ??= ErrorMapper.map(e).message;
+    }
+    _isSyncing = false;
+    setLoading(false);
   }
+}
 }

@@ -58,8 +58,8 @@ class SyncQueueService {
       }
       await db.delete(
         'sync_queue',
-        where: 'localId = ? AND operation IN (?, ?) AND status IN (?, ?, ?)',
-        whereArgs: [localId, 'create', 'update', 'pending', 'failed', 'syncing'],
+        where: 'operation = ? AND status IN (?, ?, ?) AND remoteId IS NOT NULL',
+        whereArgs: ['delete', 'pending', 'failed', 'syncing'],
       );
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
