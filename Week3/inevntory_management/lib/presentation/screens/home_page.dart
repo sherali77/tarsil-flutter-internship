@@ -4,6 +4,7 @@ import 'package:inevntory_management/models/item.dart';
 import 'package:inevntory_management/presentation/providers/item_provider.dart';
 import 'package:inevntory_management/presentation/screens/create_item.dart';
 import 'package:inevntory_management/presentation/screens/detail_Item.dart';
+import 'package:inevntory_management/presentation/screens/pendings_items.dart';
 import 'package:inevntory_management/presentation/widgets/empty_state.dart';
 import 'package:inevntory_management/presentation/widgets/item_card.dart';
 import 'package:provider/provider.dart';
@@ -65,6 +66,17 @@ class _HomeState extends State<HomePage> {
             icon: const Icon(Icons.sync, color: Colors.white),
             tooltip: 'Sync Now',
             onPressed: _syncNow,
+          ),
+          IconButton( icon: const Icon(Icons.pending_actions, color: Colors.white),
+            tooltip: 'Pending Items',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const PendingItemsScreen(),
+                ),
+              );
+            },
           ),
         ],
       ),

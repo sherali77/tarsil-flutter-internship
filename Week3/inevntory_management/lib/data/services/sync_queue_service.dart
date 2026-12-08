@@ -238,4 +238,24 @@ class SyncQueueService {
       );
     }
   }
+
+  Future<List<SyncQueueModel>> getPendingDeletes() async {
+    try {
+      final db = await DatabaseService.instance.database;
+
+      final result = await db.query(
+        'sync_queue',
+        where: 'operation = ? AND status IN (?, ?, ?)',
+        whereArgs: ['delete', 'pending', 'failed', 'syncing'],
+        orderBy: 'createdAt ASC',
+      );
+      return result.map((item) => SyncQueueModel.fromMap(item)).toList();
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: 'Failed to get pending deleted items',
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
 }

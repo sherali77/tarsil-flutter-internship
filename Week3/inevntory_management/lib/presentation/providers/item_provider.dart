@@ -19,6 +19,10 @@ class ItemProvider extends ChangeNotifier {
       _failedOps.where((op) => op.operation == 'delete').toList();
   String? get errormsg => _errormsg;
 
+  List<SyncQueueModel> _softDeletedItems = [];
+
+  List<SyncQueueModel> get softDeletedItems => _softDeletedItems;
+
   void setLoading(bool value) {
     _isloading = value;
     notifyListeners();
@@ -105,33 +109,46 @@ class ItemProvider extends ChangeNotifier {
     }
   }
 
-  
-Future<void> syncItems() async {
-  if (_isSyncing) return;
-  _isSyncing = true;
-  setLoading(true);
-  String? errorMessage;
+  Future<void> syncItems() async {
+    if (_isSyncing) return;
+    _isSyncing = true;
+    setLoading(true);
+    String? errorMessage;
 
-  try {
     try {
-      await itemrepo.syncPendingitems();
-    } catch (e) {
-      errorMessage = ErrorMapper.map(e).message;
+      try {
+        await itemrepo.syncPendingitems();
+      } catch (e) {
+        errorMessage = ErrorMapper.map(e).message;
+      }
+      try {
+        await itemrepo.refreshFromRemote();
+      } catch (e) {
+        errorMessage ??= ErrorMapper.map(e).message;
+      }
+      _errormsg = errorMessage;
+    } finally {
+      try {
+        await getItems();
+      } catch (e) {
+        _errormsg ??= ErrorMapper.map(e).message;
+      }
+      _isSyncing = false;
+      setLoading(false);
     }
-    try {
-      await itemrepo.refreshFromRemote();
-    } catch (e) {
-      errorMessage ??= ErrorMapper.map(e).message;
-    }
-    _errormsg = errorMessage;
-  } finally {
-    try {
-      await getItems();
-    } catch (e) {
-      _errormsg ??= ErrorMapper.map(e).message;
-    }
-    _isSyncing = false;
-    setLoading(false);
   }
-}
+
+  Future<void> getSoftdeletedItems() async {
+    setLoading(true);
+
+    try {
+      _softDeletedItems = await itemrepo.getPendingDeletes();
+      _errormsg = null;
+    } catch (e) {
+      final failure = ErrorMapper.map(e);
+      _errormsg = failure.message;
+    } finally {
+      setLoading(false);
+    }
+  }
 }

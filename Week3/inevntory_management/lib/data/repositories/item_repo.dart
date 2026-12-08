@@ -253,4 +253,18 @@ class ItemRepo {
       );
   }
  }
+ 
+Future<List<SyncQueueModel>> getPendingDeletes() async {
+  try {
+    return await _queueService.getPendingDeletes();
+  } on AppExceptions {
+    rethrow;
+  } catch (e, stackTrace) {
+    throw UnexpectedExeption(
+      message: 'Failed to get pending deleted items',
+      orignalError: e,
+      stackTrace: stackTrace,
+    );
+  }
+}
 }
