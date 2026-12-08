@@ -58,8 +58,8 @@ class SyncQueueService {
       }
       await db.delete(
         'sync_queue',
-        where: 'operation = ? AND status IN (?, ?, ?) AND remoteId IS NOT NULL',
-        whereArgs: ['delete', 'pending', 'failed', 'syncing'],
+        where: ' localId = ? AND operation = ? AND status IN (?, ?, ?) AND remoteId IS NOT NULL',
+        whereArgs: [localId, 'delete', 'pending', 'failed', 'syncing'],
       );
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
@@ -89,6 +89,31 @@ class SyncQueueService {
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
         message: 'failed to remove pending updates',
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<void> deletePendingUpdates(
+    String localId, {
+    DatabaseExecutor? executor,
+  }) async {
+    try {
+      final db = executor ?? await DatabaseService.instance.database;
+
+      await db.delete(
+        'sync_queue',
+        where: '''
+        localId = ?
+        AND operation = ?
+        AND status IN (?, ?)
+      ''',
+        whereArgs: [localId, 'update', 'pending', 'failed'],
+      );
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: 'failed to remove old pending updates',
         orignalError: e,
         stackTrace: stackTrace,
       );

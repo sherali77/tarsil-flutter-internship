@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:inevntory_management/core/errors/error_mapper.dart';
 import 'package:inevntory_management/data/repositories/item_repo.dart';
-import 'package:inevntory_management/data/services/sync_service.dart';
 import 'package:inevntory_management/models/item.dart';
 import 'package:inevntory_management/models/queue_model.dart';
 
 class ItemProvider extends ChangeNotifier {
   final ItemRepo itemrepo;
-  final SyncService syncService = SyncService();
   ItemProvider({required this.itemrepo});
   bool _isloading = false;
   bool _isSyncing = false;
@@ -116,7 +114,7 @@ Future<void> syncItems() async {
 
   try {
     try {
-      await syncService.syncPendingItems();
+      await itemrepo.syncPendingitems();
     } catch (e) {
       errorMessage = ErrorMapper.map(e).message;
     }

@@ -4,6 +4,7 @@ import 'package:inevntory_management/core/errors/app_exceptions.dart';
 import 'package:inevntory_management/data/services/api_service.dart';
 import 'package:inevntory_management/data/services/database_service.dart';
 import 'package:inevntory_management/data/services/sync_queue_service.dart';
+import 'package:inevntory_management/data/services/sync_service.dart';
 import 'package:inevntory_management/models/item.dart';
 import 'package:inevntory_management/models/queue_model.dart';
 import 'package:uuid/uuid.dart';
@@ -11,6 +12,8 @@ import 'package:uuid/uuid.dart';
 class ItemRepo {
   final SyncQueueService _queueService = SyncQueueService();
   final ApiService _apiService = ApiService();
+  final SyncService syncService = SyncService();
+
   Future<List<Item>> getAllItems() async {
     try {
       return await DatabaseService.instance.getAllItems();
@@ -73,23 +76,31 @@ class ItemRepo {
   Future<void> updateItem(Item item) async {
     try {
       final pendingItem = item.copyWith(syncStatus: 'pending');
+
       final queueItem = SyncQueueModel(
         localId: pendingItem.localId,
         remoteId: pendingItem.remoteId,
         operation: 'update',
         payload: jsonEncode(pendingItem.toDbmap()),
       );
+
       final db = await DatabaseService.instance.database;
+
       await db.transaction((txn) async {
         final exists = await DatabaseService.instance.skuExists(
           pendingItem.sku,
           excludeLocalId: pendingItem.localId,
           executor: txn,
         );
+
         if (exists) {
           throw ConflictExceptions(message: 'SKU already exists');
         }
         await DatabaseService.instance.updateItem(pendingItem, executor: txn);
+        await _queueService.deletePendingUpdates(
+          pendingItem.localId,
+          executor: txn,
+        );
         await _queueService.addtoQueue(queueItem, executor: txn);
       });
     } on AppExceptions {
@@ -229,4 +240,17 @@ class ItemRepo {
       );
     }
   }
+ Future<void> syncPendingitems()async{
+  try{
+    await syncService.syncPendingItems();
+  }on AppExceptions{
+    rethrow;
+  }catch(e,stackTrace){
+    throw UnexpectedExeption(
+        message: "failed to sync pending items",
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+  }
+ }
 }

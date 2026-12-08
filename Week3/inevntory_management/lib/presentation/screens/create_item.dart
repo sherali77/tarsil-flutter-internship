@@ -83,6 +83,10 @@ class _CreateItemState extends State<CreateItem> {
       messenger.showSnackBar(
         SnackBar(content: Text(provider.errormsg!)),
       );
+    }else{
+      messenger.showSnackBar(
+        SnackBar(content: Text(editing == null ? "Item added" : "Item updated")),
+      );
     }
     return savedLocally;
   }
