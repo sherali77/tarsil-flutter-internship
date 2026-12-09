@@ -51,21 +51,28 @@ class Item {
   };
 
   factory Item.fromApimap(
-    Map<String, dynamic> map, {
-    required String localId,
-  }) {
-    return Item(
-      localId: localId,
-      remoteId: (map['id'] ?? map['localId'])?.toString(),
-      name: map['name'],
-      sku: map['sku'],
-      price: (map['price'] as num).toDouble(),
-      stock: (map['stock'] as num).toInt(),
-      updatedAt: map['updatedAt'] == null
-          ? DateTime.now()
-          : DateTime.parse(map['updatedAt'].toString()),
-    );
+  Map<String, dynamic> map, {
+  required String localId,
+}) {
+  final name = map['name']?.toString().trim();
+  final sku = map['sku']?.toString().trim();
+  final price = num.tryParse(map['price']?.toString() ?? '');
+  final stock = num.tryParse(map['stock']?.toString() ?? '');
+  if (name == null || name.isEmpty ||
+      sku == null || sku.isEmpty ||
+      price == null || stock == null) {
+    throw FormatException('Invalid item record: $map');
   }
+  return Item(
+    localId: localId,
+    remoteId: (map['id'] ?? map['localId'])?.toString(),
+    name: name,
+    sku: sku,
+    price: price.toDouble(),
+    stock: stock.toInt(),
+    updatedAt: DateTime.tryParse(map['updatedAt']?.toString() ?? ''),
+  );
+}
   Map<String, dynamic> toDbmap() => {
     'localId': localId,
     'remoteId': remoteId,

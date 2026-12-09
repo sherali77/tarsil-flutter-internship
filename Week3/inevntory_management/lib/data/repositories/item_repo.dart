@@ -160,14 +160,15 @@ class ItemRepo {
 
   Future<void> refreshFromRemote() async {
     try {
-      final remoteItems = await _apiService.getAllItems();
+      final fetched = await _apiService.getAllItems();
+      final remoteItems = fetched.items;
 
       final db = await DatabaseService.instance.database;
       await db.transaction((txn) async {
         final pendingDeletes = await _queueService.pendingDeleteRemoteIds(
           executor: txn,
         );
-        final remoteIds = <String>{};
+        final remoteIds = <String>{...fetched.skippedIds};
         for (final remoteItem in remoteItems) {
           final remoteId = remoteItem.remoteId;
           if (remoteId == null || remoteId.isEmpty) {

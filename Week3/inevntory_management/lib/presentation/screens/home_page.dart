@@ -35,7 +35,7 @@ class _HomeState extends State<HomePage> {
 
     final error = provider.errormsg;
 
-    messenger..hideCurrentSnackBar()..showSnackBar(
+    messenger..clearSnackBars()..showSnackBar(
       SnackBar(
         content: Text(
           error != null && error.isNotEmpty

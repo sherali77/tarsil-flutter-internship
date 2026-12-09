@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:inevntory_management/core/errors/app_exceptions.dart';
 import 'package:inevntory_management/data/services/http_client.dart';
 
 import 'dart:async';
@@ -12,20 +14,41 @@ class ApiService {
   ApiService._internal();
   final HttpClient _client = HttpClient();
   String baseUrl = "https://6b07e4b058419b87a438c5a0.mockapi.io/api/Item";
-  Future<List<Item>> getAllItems() async {
-    final response = await _client.get('$baseUrl/items');
-    final List<dynamic> data = jsonDecode(response.body);
-    return data
-        .map(
-          (item) => Item.fromApimap(
-            item,
-            localId:
-                item['clientId']?.toString() ??
-                (item['id'] ?? item['localId']).toString(),
-          ),
-        )
-        .toList();
+ Future<({List<Item> items, Set<String> skippedIds})> getAllItems() async {
+  final response = await _client.get('$baseUrl/items');
+
+  final dynamic decoded;
+  try {
+    decoded = jsonDecode(response.body);
+  } on FormatException catch (e, st) {
+    throw ParsingException(
+      message: 'Invalid server response',
+      orignalError: e,
+      stackTrace: st,
+    );
   }
+  if (decoded is! List) {
+    throw ParsingException(message: 'Unexpected response format');
+  }
+
+  final items = <Item>[];
+  final skippedIds = <String>{};
+  for (final raw in decoded) {
+    if (raw is! Map<String, dynamic>) continue;
+    final remoteId = (raw['id'] ?? raw['localId'])?.toString();
+    try {
+      if (remoteId == null || remoteId.isEmpty) {
+        throw const FormatException('Missing id');
+      }
+      final localId = raw['clientId']?.toString() ?? remoteId;
+      items.add(Item.fromApimap(raw, localId: localId));
+    } catch (e) {
+      debugPrint('Skipping bad remote record ($remoteId): $e');
+      if (remoteId != null && remoteId.isNotEmpty) skippedIds.add(remoteId);
+    }
+  }
+  return (items: items, skippedIds: skippedIds);
+}
 
   Future<Item> getItemById(String id) async {
     final response = await _client.get('$baseUrl/items/$id');

@@ -133,7 +133,6 @@ class ItemProvider extends ChangeNotifier {
       } catch (e) {
         _errormsg ??= ErrorMapper.map(e).message;
       }
-      
       _isSyncing = false;
       setLoading(false);
     }
