@@ -1,4 +1,8 @@
 
+import 'dart:convert';
+
+import 'package:inevntory_management/models/item.dart';
+
 class SyncQueueModel {
   final int? id;
   final String localId;
@@ -45,4 +49,28 @@ class SyncQueueModel {
       lastError: map['lastError']?.toString(),
     );
   }
+  Item toItem() {
+  try {
+    final map = jsonDecode(payload ?? '{}') as Map<String, dynamic>;
+    return Item(
+      localId: localId,
+      remoteId: remoteId,
+      name: map['name']?.toString() ?? 'Unknown',
+      sku: map['sku']?.toString() ?? 'Unknown',
+      price: (map['price'] as num?)?.toDouble() ?? 0.0,
+      stock: (map['stock'] as num?)?.toInt() ?? 0,
+      syncStatus: status, 
+    );
+  } catch (_) {
+    return Item(
+      localId: localId,
+      remoteId: remoteId,
+      name: 'Unknown',
+      sku: 'Unknown',
+      price: 0.0,
+      stock: 0,
+      syncStatus: status,
+    );
+  }
+}
 }

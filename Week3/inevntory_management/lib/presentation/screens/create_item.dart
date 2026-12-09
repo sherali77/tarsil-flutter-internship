@@ -48,7 +48,8 @@ class _CreateItemState extends State<CreateItem> {
   Future<bool> _save() async {
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text("Please Enter valid states")));
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text("Please fill all fields correctly")));
       return false;
     }
     final provider = context.read<ItemProvider>();
@@ -84,7 +85,7 @@ class _CreateItemState extends State<CreateItem> {
         SnackBar(content: Text(provider.errormsg!)),
       );
     }else{
-      messenger.showSnackBar(
+      messenger..hideCurrentSnackBar()..showSnackBar(
         SnackBar(content: Text(editing == null ? "Item added" : "Item updated")),
       );
     }

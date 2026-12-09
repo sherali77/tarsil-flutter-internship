@@ -115,7 +115,7 @@ class DetailItem extends StatelessWidget {
                             );
                             if (provider.errormsg != null &&
                                 provider.errormsg!.isNotEmpty) {
-                              messenger.showSnackBar(
+                              messenger..hideCurrentSnackBar()..showSnackBar(
                                 SnackBar(content: Text(provider.errormsg!)),
                               );
                             }
@@ -163,7 +163,7 @@ class DetailItem extends StatelessWidget {
                             await provider.syncItems();
                             if (!context.mounted) return;
                             final error = provider.errormsg;
-                            ScaffoldMessenger.of(context).showSnackBar(
+                            ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(
                               SnackBar(
                                 content: Text(
                                   error != null && error.isNotEmpty

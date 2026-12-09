@@ -134,7 +134,7 @@ class ItemRepo {
           status: 'pending',
         );
         if (item.remoteId == null || item.remoteId!.isEmpty) {
-          await _queueService.deletePendingForLocalId(
+          await _queueService.deleteAllPendingForLocalId(
             item.localId,
             executor: txn,
           );
@@ -240,31 +240,32 @@ class ItemRepo {
       );
     }
   }
- Future<void> syncPendingitems()async{
-  try{
-    await syncService.syncPendingItems();
-  }on AppExceptions{
-    rethrow;
-  }catch(e,stackTrace){
-    throw UnexpectedExeption(
+
+  Future<void> syncPendingitems() async {
+    try {
+      await syncService.syncPendingItems();
+    } on AppExceptions {
+      rethrow;
+    } catch (e, stackTrace) {
+      throw UnexpectedExeption(
         message: "failed to sync pending items",
         orignalError: e,
         stackTrace: stackTrace,
       );
+    }
   }
- }
- 
-Future<List<SyncQueueModel>> getPendingDeletes() async {
-  try {
-    return await _queueService.getPendingDeletes();
-  } on AppExceptions {
-    rethrow;
-  } catch (e, stackTrace) {
-    throw UnexpectedExeption(
-      message: 'Failed to get pending deleted items',
-      orignalError: e,
-      stackTrace: stackTrace,
-    );
+
+  Future<List<SyncQueueModel>> getPendingDeletes() async {
+    try {
+      return await _queueService.getPendingDeletes();
+    } on AppExceptions {
+      rethrow;
+    } catch (e, stackTrace) {
+      throw UnexpectedExeption(
+        message: 'Failed to get pending deleted items',
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
   }
-}
 }

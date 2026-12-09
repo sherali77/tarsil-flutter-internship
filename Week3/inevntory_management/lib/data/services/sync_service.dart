@@ -20,7 +20,9 @@ class SyncService {
 
     try {
       final pendingOps = await _queueService.getPendingOp();
+      final failedLocalIds = <String>{};
       for (final op in pendingOps) {
+        if (failedLocalIds.contains(op.localId)) continue;
         try {
           await _queueService.editQueue(id: op.id!, status: 'syncing');
 
@@ -36,7 +38,7 @@ class SyncService {
                 'Remote item not found for delete, marking as done for op id=${op.id}',
               );
             }
-            await _queueService.editQueue(id: op.id!, status: 'done');
+            await _queueService.deleteOp(op.id!);
             continue;
           }
 
@@ -58,11 +60,7 @@ class SyncService {
             final remoteItem = await _apiService.addItem(queuedItem);
             final db = await _databaseService.database;
             await db.transaction((txn) async {
-              await _queueService.editQueue(
-                id: op.id!,
-                status: 'done',
-                executor: txn,
-              );
+              await _queueService.deleteOp(op.id!, executor: txn);
               final currentLocal = await _databaseService.getItemById(
                 op.localId,
                 executor: txn,
@@ -106,11 +104,7 @@ class SyncService {
             final remoteItem = await _apiService.updateItem(itemToSync);
             final db = await _databaseService.database;
             await db.transaction((txn) async {
-              await _queueService.editQueue(
-                id: op.id!,
-                status: 'done',
-                executor: txn,
-              );
+              await _queueService.deleteOp(op.id!, executor: txn);
               final currentLocal = await _databaseService.getItemById(
                 op.localId,
                 executor: txn,
@@ -133,21 +127,9 @@ class SyncService {
             throw Exception('Unknown operation: ${op.operation}');
           }
         } catch (e) {
-          if (firstError == null) {
-            firstError = e;
-          }
-          bool isOffline = false;
-          if (e is NetworkException) {
-            isOffline = true;
-          } else if (e is TimeOutException) {
-            isOffline = true;
-          }
-          String newStatus;
-          if (isOffline) {
-            newStatus = 'pending';
-          } else {
-            newStatus = 'failed';
-          }
+          firstError ??= e;
+          final isOffline = e is NetworkException || e is TimeOutException;
+          final newStatus = isOffline ? 'pending' : 'failed';
           await _queueService.editQueue(
             id: op.id!,
             status: newStatus,
@@ -161,7 +143,8 @@ class SyncService {
               );
             }
           }
-          break;
+          if (isOffline) break;
+          failedLocalIds.add(op.localId);
         }
       }
       if (firstError != null) {

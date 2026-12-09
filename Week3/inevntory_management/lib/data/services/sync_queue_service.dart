@@ -44,32 +44,6 @@ class SyncQueueService {
       );
     }
   }
-
-  Future<void> deletePendingForLocalId(
-    String localId, {
-    DatabaseExecutor? executor,
-  }) async {
-    try {
-      DatabaseExecutor db;
-      if (executor != null) {
-        db = executor;
-      } else {
-        db = await DatabaseService.instance.database;
-      }
-      await db.delete(
-        'sync_queue',
-        where: ' localId = ? AND operation = ? AND status IN (?, ?, ?) AND remoteId IS NOT NULL',
-        whereArgs: [localId, 'delete', 'pending', 'failed', 'syncing'],
-      );
-    } on DatabaseException catch (e, stackTrace) {
-      throw DataBaseException(
-        message: 'failed to remove unsynced operations',
-        orignalError: e,
-        stackTrace: stackTrace,
-      );
-    }
-  }
-
   Future<void> deletePendingUpdatesForLocalId(
     String localId, {
     DatabaseExecutor? executor,
@@ -233,6 +207,26 @@ class SyncQueueService {
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
         message: "failed to get pending deletes",
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<void> deleteAllPendingForLocalId(
+    String localId, {
+    DatabaseExecutor? executor,
+  }) async {
+    try {
+      final db = executor ?? await DatabaseService.instance.database;
+      await db.delete(
+        'sync_queue',
+        where: 'localId = ? AND status IN (?, ?)',
+        whereArgs: [localId, 'pending', 'failed'],
+      );
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: 'failed to remove unsynced operations',
         orignalError: e,
         stackTrace: stackTrace,
       );
