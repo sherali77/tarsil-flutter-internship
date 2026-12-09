@@ -16,7 +16,11 @@ class DetailItem extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           "Detail Screen",
-          style: GoogleFonts.poppins(fontSize: 25, fontWeight: FontWeight.bold, color: const Color.fromARGB(255, 200, 189, 189)),
+          style: GoogleFonts.poppins(
+            fontSize: 25,
+            fontWeight: FontWeight.bold,
+            color: const Color.fromARGB(255, 200, 189, 189),
+          ),
         ),
         centerTitle: true,
         backgroundColor: const Color.fromARGB(255, 69, 68, 68),
@@ -82,8 +86,9 @@ class DetailItem extends StatelessWidget {
                           onPressed: currentItem.stock > 0
                               ? () async {
                                   final provider = context.read<ItemProvider>();
-                                  final messenger =
-                                      ScaffoldMessenger.of(context);
+                                  final messenger = ScaffoldMessenger.of(
+                                    context,
+                                  );
                                   await provider.updateItem(
                                     currentItem.copyWith(
                                       stock: currentItem.stock - 1,
@@ -115,9 +120,11 @@ class DetailItem extends StatelessWidget {
                             );
                             if (provider.errormsg != null &&
                                 provider.errormsg!.isNotEmpty) {
-                              messenger..hideCurrentSnackBar()..showSnackBar(
-                                SnackBar(content: Text(provider.errormsg!)),
-                              );
+                              messenger
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  SnackBar(content: Text(provider.errormsg!)),
+                                );
                             }
                           },
                         ),
@@ -137,12 +144,12 @@ class DetailItem extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                      (DateFormat.format(currentItem.updatedAt)),
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w200,
-                      ),
-                    ),
+                          (DateFormat.format(currentItem.updatedAt)),
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w200,
+                          ),
+                        ),
                         IconButton(
                           icon: Icon(Icons.edit, color: Colors.green, size: 24),
                           onPressed: () {
@@ -157,22 +164,34 @@ class DetailItem extends StatelessWidget {
                           },
                         ),
                         IconButton(
-                          icon: Icon(Icons.sync, color: Colors.blue),
-                          onPressed: () async {
-                            final provider = context.read<ItemProvider>();
-                            await provider.syncItems();
-                            if (!context.mounted) return;
-                            final error = provider.errormsg;
-                            ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  error != null && error.isNotEmpty
-                                      ? error
-                                      : 'Sync completed',
-                                ),
-                              ),
-                            );
-                          },
+                          tooltip: 'Sync Now',
+                          onPressed: itemProvider.isSyncing
+                              ? null
+                              : () async {
+                                  final messenger = ScaffoldMessenger.of(
+                                    context,
+                                  );
+                                  final error = await itemProvider.syncItems(); 
+                                  if (!context.mounted) return;
+                                  messenger
+                                    ..hideCurrentSnackBar()
+                                    ..showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          error ?? 'Sync completed',
+                                        ),
+                                      ),
+                                    );
+                                },
+                          icon: itemProvider.isSyncing
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.sync, color: Colors.blue),
                         ),
                         IconButton(
                           icon: Icon(Icons.delete, color: Colors.red, size: 24),

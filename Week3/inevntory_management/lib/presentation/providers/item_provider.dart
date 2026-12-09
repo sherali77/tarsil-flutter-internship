@@ -109,34 +109,41 @@ class ItemProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> syncItems() async {
-    if (_isSyncing) return;
-    _isSyncing = true;
-    setLoading(true);
-    String? errorMessage;
-
+  Future<String?>? _syncRun;
+Future<String?> syncItems() {
+  final running = _syncRun;
+  if (running != null) return running; 
+  final run = _runSync().whenComplete(() => _syncRun = null);
+  _syncRun = run;
+  return run;
+}
+Future<String?> _runSync() async {
+  _isSyncing = true;
+  setLoading(true);
+  String? errorMessage;
+  try {
     try {
-      try {
-        await itemrepo.syncPendingitems();
-      } catch (e) {
-        errorMessage = ErrorMapper.map(e).message;
-      }
-      try {
-        await itemrepo.refreshFromRemote();
-      } catch (e) {
-        errorMessage ??= ErrorMapper.map(e).message;
-      }
-      _errormsg = errorMessage;
-    } finally {
-      try {
-        await getItems();
-      } catch (e) {
-        _errormsg ??= ErrorMapper.map(e).message;
-      }
-      _isSyncing = false;
-      setLoading(false);
+      await itemrepo.syncPendingitems();
+    } catch (e) {
+      errorMessage = ErrorMapper.map(e).message;
     }
+    try {
+      await itemrepo.refreshFromRemote();
+    } catch (e) {
+      errorMessage ??= ErrorMapper.map(e).message;
+    }
+    _errormsg = errorMessage;
+  } finally {
+    try {
+      await getItems();
+    } catch (e) {
+      _errormsg ??= ErrorMapper.map(e).message;
+    }
+    _isSyncing = false;
+    setLoading(false);
   }
+  return _errormsg;
+}
 
   Future<void> getSoftdeletedItems() async {
     setLoading(true);

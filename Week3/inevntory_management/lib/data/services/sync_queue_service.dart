@@ -4,6 +4,7 @@ import 'package:inevntory_management/models/queue_model.dart';
 import 'package:sqflite/sqflite.dart';
 
 class SyncQueueService {
+  final DatabaseService _databaseService = DatabaseService.instance;
   Future<void> addtoQueue(
     SyncQueueModel qitem, {
     DatabaseExecutor? executor,
@@ -13,7 +14,7 @@ class SyncQueueService {
       if (executor != null) {
         db = executor;
       } else {
-        db = await DatabaseService.instance.database;
+        db = await _databaseService.database;
       }
       await db.insert('sync_queue', qitem.toMap());
     } on DatabaseException catch (e, stackTrace) {
@@ -27,7 +28,7 @@ class SyncQueueService {
 
   Future<List<SyncQueueModel>> getPendingOp() async {
     try {
-      final db = await DatabaseService.instance.database;
+      final db = await _databaseService.database;
 
       final result = await db.query(
         'sync_queue',
@@ -53,7 +54,7 @@ class SyncQueueService {
       if (executor != null) {
         db = executor;
       } else {
-        db = await DatabaseService.instance.database;
+        db = await _databaseService.database;
       }
       await db.delete(
         'sync_queue',
@@ -74,7 +75,7 @@ class SyncQueueService {
     DatabaseExecutor? executor,
   }) async {
     try {
-      final db = executor ?? await DatabaseService.instance.database;
+      final db = executor ?? await _databaseService.database;
 
       await db.delete(
         'sync_queue',
@@ -99,7 +100,7 @@ class SyncQueueService {
     DatabaseExecutor? executor,
   }) async {
     try {
-      final db = executor ?? await DatabaseService.instance.database;
+      final db = executor ?? await _databaseService.database;
       final result = await db.query(
         'sync_queue',
         where: 'localId = ? AND status IN (?, ?, ?)',
@@ -127,7 +128,7 @@ class SyncQueueService {
       if (executor != null) {
         db = executor;
       } else {
-        db = await DatabaseService.instance.database;
+        db = await _databaseService.database;
       }
       await db.update(
         'sync_queue',
@@ -150,7 +151,7 @@ class SyncQueueService {
       if (executor != null) {
         db = executor;
       } else {
-        db = await DatabaseService.instance.database;
+        db = await _databaseService.database;
       }
       await db.delete('sync_queue', where: 'id=?', whereArgs: [id]);
     } on DatabaseException catch (e, stackTrace) {
@@ -164,7 +165,7 @@ class SyncQueueService {
 
   Future<List<SyncQueueModel>> getFailed() async {
     try {
-      final db = await DatabaseService.instance.database;
+      final db = await _databaseService.database;
       final result = await db.query(
         'sync_queue',
         where: 'status=?',
@@ -188,7 +189,7 @@ class SyncQueueService {
       if (executor != null) {
         db = executor;
       } else {
-        db = await DatabaseService.instance.database;
+        db = await _databaseService.database;
       }
       final result = await db.query(
         'sync_queue',
@@ -218,7 +219,7 @@ class SyncQueueService {
     DatabaseExecutor? executor,
   }) async {
     try {
-      final db = executor ?? await DatabaseService.instance.database;
+      final db = executor ?? await _databaseService.database;
       await db.delete(
         'sync_queue',
         where: 'localId = ? AND status IN (?, ?)',
@@ -235,7 +236,7 @@ class SyncQueueService {
 
   Future<List<SyncQueueModel>> getPendingDeletes() async {
     try {
-      final db = await DatabaseService.instance.database;
+      final db = await _databaseService.database;
 
       final result = await db.query(
         'sync_queue',

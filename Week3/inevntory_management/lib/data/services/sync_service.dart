@@ -56,29 +56,8 @@ class SyncService {
                 localBefore.copyWith(syncStatus: 'syncing'),
               );
             }
-
             final remoteItem = await _apiService.addItem(queuedItem);
-            final db = await _databaseService.database;
-            await db.transaction((txn) async {
-              await _queueService.deleteOp(op.id!, executor: txn);
-              final currentLocal = await _databaseService.getItemById(
-                op.localId,
-                executor: txn,
-              );
-              if (currentLocal != null) {
-                final hasMore = await _queueService.pendingOpsForLocalId(
-                  op.localId,
-                  executor: txn,
-                );
-                await _databaseService.updateItem(
-                  currentLocal.copyWith(
-                    remoteId: remoteItem.remoteId,
-                    syncStatus: hasMore ? 'pending' : 'synced',
-                  ),
-                  executor: txn,
-                );
-              }
-            });
+           await _databaseService.completeSyncedOp(op, remoteId: remoteItem.remoteId);
           } else if (op.operation == 'update') {
             final localItem = await _databaseService.getItemById(op.localId);
             String? remoteId;
@@ -102,27 +81,7 @@ class SyncService {
 
             final itemToSync = queuedItem.copyWith(remoteId: remoteId);
             final remoteItem = await _apiService.updateItem(itemToSync);
-            final db = await _databaseService.database;
-            await db.transaction((txn) async {
-              await _queueService.deleteOp(op.id!, executor: txn);
-              final currentLocal = await _databaseService.getItemById(
-                op.localId,
-                executor: txn,
-              );
-              if (currentLocal != null) {
-                final hasMore = await _queueService.pendingOpsForLocalId(
-                  op.localId,
-                  executor: txn,
-                );
-                await _databaseService.updateItem(
-                  currentLocal.copyWith(
-                    remoteId: remoteItem.remoteId ?? remoteId,
-                    syncStatus: hasMore ? 'pending' : 'synced',
-                  ),
-                  executor: txn,
-                );
-              }
-            });
+            await _databaseService.completeSyncedOp(op, remoteId: remoteItem.remoteId ?? remoteId);
           } else {
             throw Exception('Unknown operation: ${op.operation}');
           }

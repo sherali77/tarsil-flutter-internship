@@ -1,15 +1,31 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:inevntory_management/core/errors/app_exceptions.dart';
+import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/models/item.dart';
+import 'package:inevntory_management/models/queue_model.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
 
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._();
-  Future<Database>? _db;
-  Future<Database> get database async => _db ??= _initdb('inventory.db');
   DatabaseService._();
+  SyncQueueService? _queue;
+  SyncQueueService get _queueService => _queue ??= SyncQueueService();
+  SyncQueueService get queue => _queueService;
+  Future<Database>? _db;
+  Future<Database> get database async {
+    _db ??= _initdb('inventory.db');
+    final opening = _db!;
+    try {
+      return await opening;
+    } catch (e) {
+      if (identical(_db, opening)) _db = null;
+      rethrow;
+    }
+  }
   static final tableName = 'inventory';
   static final localIdColumn = 'localId';
   static final remoteIdColumn = 'remoteId';
@@ -156,7 +172,10 @@ class DatabaseService {
     }
   }
 
-  Future<Item?> getItemById(String localId, {DatabaseExecutor? executor}) async {
+  Future<Item?> getItemById(
+    String localId, {
+    DatabaseExecutor? executor,
+  }) async {
     try {
       final db = executor ?? await DatabaseService.instance.database;
       final maps = await db.query(
@@ -202,9 +221,10 @@ class DatabaseService {
       );
     }
   }
+
   Future<void> addItem(Item item, {DatabaseExecutor? executor}) async {
     try {
-      final db = executor?? await DatabaseService.instance.database;
+      final db = executor ?? await DatabaseService.instance.database;
       await db.insert(DatabaseService.tableName, item.toDbmap());
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
@@ -217,7 +237,7 @@ class DatabaseService {
 
   Future<void> updateItem(Item item, {DatabaseExecutor? executor}) async {
     try {
-      final db = executor?? await DatabaseService.instance.database;
+      final db = executor ?? await DatabaseService.instance.database;
       await db.update(
         DatabaseService.tableName,
         item.toDbmap(),
@@ -235,7 +255,7 @@ class DatabaseService {
 
   Future<void> deleteItem(String localId, {DatabaseExecutor? executor}) async {
     try {
-      final db = executor?? await DatabaseService.instance.database;
+      final db = executor ?? await DatabaseService.instance.database;
       await db.delete(
         DatabaseService.tableName,
         where: "localId=?",
@@ -246,6 +266,241 @@ class DatabaseService {
         message: "failed to delete item",
         orignalError: e,
         stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<void> addItemWithQueue(Item item) async {
+    try {
+      final db = await database;
+      await db.transaction((txn) async {
+        if (await skuExists(item.sku, executor: txn)) {
+          throw ConflictExceptions(message: 'SKU already exists');
+        }
+        await addItem(item, executor: txn);
+        await _queueService.addtoQueue(
+          SyncQueueModel(
+            localId: item.localId,
+            remoteId: item.remoteId,
+            operation: 'create',
+            payload: jsonEncode(item.toDbmap()),
+          ),
+          executor: txn,
+        );
+      });
+    } on AppExceptions {
+      rethrow;
+    } on DatabaseException catch (e, st) {
+      throw DataBaseException(
+        message: 'failed to add item',
+        orignalError: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  Future<void> _writeUpdate(DatabaseExecutor txn, Item pendingItem) async {
+    await updateItem(pendingItem, executor: txn);
+    await _queueService.deletePendingUpdates(
+      pendingItem.localId,
+      executor: txn,
+    );
+    await _queueService.addtoQueue(
+      SyncQueueModel(
+        localId: pendingItem.localId,
+        remoteId: pendingItem.remoteId,
+        operation: 'update',
+        payload: jsonEncode(pendingItem.toDbmap()),
+      ),
+      executor: txn,
+    );
+  }
+
+  Future<void> updateItemWithQueue(Item edited) async {
+    try {
+      final db = await database;
+      await db.transaction((txn) async {
+        final current = await getItemById(edited.localId, executor: txn);
+        if (current == null) {
+          throw UnexpectedExeption(message: 'Item not found');
+        }
+        if (await skuExists(
+          edited.sku,
+          excludeLocalId: edited.localId,
+          executor: txn,
+        )) {
+          throw ConflictExceptions(message: 'SKU already exists');
+        }
+        final pendingItem = current.copyWith(
+          name: edited.name,
+          sku: edited.sku,
+          price: edited.price,
+          stock: edited.stock,
+          updatedAt: edited.updatedAt,
+          syncStatus: 'pending',
+        );
+        await _writeUpdate(txn, pendingItem);
+      });
+    } on AppExceptions {
+      rethrow;
+    } on DatabaseException catch (e, st) {
+      throw DataBaseException(
+        message: 'failed to update item',
+        orignalError: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  Future<void> deleteItemWithQueue(String localId) async {
+    try {
+      final db = await database;
+      await db.transaction((txn) async {
+        final item = await getItemById(localId, executor: txn);
+        if (item == null) {
+          throw UnexpectedExeption(message: 'Item not found');
+        }
+        final neverSynced = item.remoteId == null || item.remoteId!.isEmpty;
+        if (neverSynced) {
+          await _queueService.deleteAllPendingForLocalId(
+            item.localId,
+            executor: txn,
+          );
+        } else {
+          await _queueService.deletePendingUpdatesForLocalId(
+            item.localId,
+            executor: txn,
+          );
+          await _queueService.addtoQueue(
+            SyncQueueModel(
+              localId: item.localId,
+              remoteId: item.remoteId,
+              operation: 'delete',
+              payload: jsonEncode(item.toDbmap()),
+              status: 'pending',
+            ),
+            executor: txn,
+          );
+        }
+        await deleteItem(localId, executor: txn);
+      });
+    } on AppExceptions {
+      rethrow;
+    } on DatabaseException catch (e, st) {
+      throw DataBaseException(
+        message: 'failed to delete item',
+        orignalError: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  Future<void> completeSyncedOp(SyncQueueModel op, {String? remoteId}) async {
+    try {
+      final db = await database;
+      await db.transaction((txn) async {
+        await _queueService.deleteOp(op.id!, executor: txn);
+
+        final current = await getItemById(op.localId, executor: txn);
+        if (current == null) {
+          if (op.operation == 'create' &&
+              remoteId != null &&
+              remoteId.isNotEmpty) {
+            await _queueService.addtoQueue(
+              SyncQueueModel(
+                localId: op.localId,
+                remoteId: remoteId,
+                operation: 'delete',
+                payload: op.payload,
+              ),
+              executor: txn,
+            );
+          }
+          return;
+        }
+
+        final hasMore = await _queueService.pendingOpsForLocalId(
+          op.localId,
+          executor: txn,
+        );
+        await updateItem(
+          current.copyWith(
+            remoteId: remoteId,
+            syncStatus: hasMore ? 'pending' : 'synced',
+          ),
+          executor: txn,
+        );
+      });
+    } on AppExceptions {
+      rethrow;
+    } on DatabaseException catch (e, st) {
+      throw DataBaseException(
+        message: 'failed to complete sync',
+        orignalError: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  Future<void> applyRemoteItems(
+    List<Item> remoteItems,
+    Iterable<String> skippedIds,
+  ) async {
+    try {
+      final db = await database;
+      await db.transaction((txn) async {
+        final pendingDeletes = await _queueService.pendingDeleteRemoteIds(
+          executor: txn,
+        );
+        final remoteIds = <String>{...skippedIds};
+        for (final remoteItem in remoteItems) {
+          final remoteId = remoteItem.remoteId;
+          if (remoteId == null || remoteId.isEmpty) continue;
+
+          remoteIds.add(remoteId);
+          if (pendingDeletes.contains(remoteId)) continue;
+
+          final localItem = await getItemByRemoteId(remoteId, executor: txn);
+          try {
+            if (localItem == null) {
+              await addItem(
+                remoteItem.copyWith(
+                  localId: const Uuid().v4(),
+                  syncStatus: 'synced',
+                ),
+                executor: txn,
+              );
+            } else if (localItem.syncStatus == 'synced') {
+              await updateItem(
+                remoteItem.copyWith(
+                  localId: localItem.localId,
+                  syncStatus: 'synced',
+                ),
+                executor: txn,
+              );
+            }
+          } on DataBaseException {
+            continue;
+          }
+        }
+        final localItems = await getAllItems(executor: txn);
+        for (final localItem in localItems) {
+          final remoteId = localItem.remoteId;
+          if (localItem.syncStatus == 'synced' &&
+              remoteId != null &&
+              remoteId.isNotEmpty &&
+              !remoteIds.contains(remoteId)) {
+            await deleteItem(localItem.localId, executor: txn);
+          }
+        }
+      });
+    } on AppExceptions {
+      rethrow;
+    } on DatabaseException catch (e, st) {
+      throw DataBaseException(
+        message: 'failed to apply remote items',
+        orignalError: e,
+        stackTrace: st,
       );
     }
   }

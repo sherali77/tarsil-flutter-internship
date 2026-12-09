@@ -29,25 +29,19 @@ class _HomeState extends State<HomePage> {
     final provider = context.read<ItemProvider>();
     final messenger = ScaffoldMessenger.of(context);
 
-    await provider.syncItems();
-
+    final error = await provider.syncItems();
     if (!mounted) return;
 
-    final error = provider.errormsg;
-
-    messenger..clearSnackBars()..showSnackBar(
-      SnackBar(
-        content: Text(
-          error != null && error.isNotEmpty
-              ? error
-              : 'Synchronization completed',
-        ),
-      ),
-    );
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(error ?? 'Synchronization completed')),
+      );
   }
 
   @override
   Widget build(BuildContext context) {
+    final syncing = context.watch<ItemProvider>().isSyncing;
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 255, 255, 255),
       appBar: AppBar(
@@ -63,11 +57,21 @@ class _HomeState extends State<HomePage> {
         backgroundColor: const Color.fromARGB(255, 69, 68, 68),
         actions: [
           IconButton(
-            icon: const Icon(Icons.sync, color: Colors.white),
             tooltip: 'Sync Now',
-            onPressed: _syncNow,
+            onPressed: syncing ? null : _syncNow,
+            icon: syncing
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.sync, color: Colors.white),
           ),
-          IconButton( icon: const Icon(Icons.pending_actions, color: Colors.white),
+          IconButton(
+            icon: const Icon(Icons.pending_actions, color: Colors.white),
             tooltip: 'Pending Items',
             onPressed: () {
               Navigator.push(

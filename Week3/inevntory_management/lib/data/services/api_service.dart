@@ -57,10 +57,14 @@ class ApiService {
   }
 
   Future<Item> addItem(Item item) async {
-    final response = await _client.post('$baseUrl/items', item.toApimap());
-    final data = jsonDecode(response.body);
-    return Item.fromApimap(data,localId: item.localId);
+  final response = await _client.post('$baseUrl/items', item.toApimap());
+  final data = jsonDecode(response.body);
+  final created = Item.fromApimap(data, localId: item.localId);
+  if (created.remoteId == null || created.remoteId!.isEmpty) {
+    throw ParsingException(message: 'Server did not return an id');
   }
+  return created;
+}
 
   Future<Item> updateItem(Item item) async {
     final response = await _client.patch('$baseUrl/items/${item.remoteId}', item.toApimap());
