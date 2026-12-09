@@ -10,14 +10,18 @@ import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 class DatabaseService {
-  static final DatabaseService instance = DatabaseService._();
-  DatabaseService._();
-  SyncQueueService? _queue;
-  SyncQueueService get _queueService => _queue ??= SyncQueueService();
-  SyncQueueService get queue => _queueService;
+  final SyncQueueService _queueService;
+  final String _dbName;
+
+  DatabaseService({
+    required SyncQueueService queue,
+    String dbName = 'inventory.db',
+  })  : _queueService = queue,
+        _dbName = dbName;
+
   Future<Database>? _db;
   Future<Database> get database async {
-    _db ??= _initdb('inventory.db');
+    _db ??= _initdb(_dbName);
     final opening = _db!;
     try {
       return await opening;
@@ -36,15 +40,16 @@ class DatabaseService {
   static final updatedAtColumn = 'updatedAt';
   static final syncStatusColumn = 'syncStatus';
   Future<Database> _initdb(String filepath) async {
-    final dbpath = await getDatabasesPath();
-    final path = join(dbpath, filepath);
-    return openDatabase(
-      path,
-      version: 3,
-      onCreate: _createDb,
-      onUpgrade: _upgradedb,
-    );
-  }
+  final path = filepath == inMemoryDatabasePath
+      ? filepath
+      : join(await getDatabasesPath(), filepath);
+  return openDatabase(
+    path,
+    version: 3,
+    onCreate: _createDb,
+    onUpgrade: _upgradedb,
+  );
+}
 
   Future _createDb(Database db, int version) async {
     await db.execute('''
@@ -128,7 +133,7 @@ class DatabaseService {
 
   Future<List<Item>> getAllItems({DatabaseExecutor? executor}) async {
     try {
-      final db = executor ?? await DatabaseService.instance.database;
+      final db = executor ?? await database;
       final List<Map<String, dynamic>> maps = await db.query(
         DatabaseService.tableName,
       );
@@ -148,7 +153,7 @@ class DatabaseService {
     DatabaseExecutor? executor,
   }) async {
     try {
-      final db = executor ?? await DatabaseService.instance.database;
+      final db = executor ?? await database;
       String where = 'LOWER(sku) = LOWER(?)';
       List<Object?> args = [sku.trim()];
       if (excludeLocalId != null) {
@@ -177,7 +182,7 @@ class DatabaseService {
     DatabaseExecutor? executor,
   }) async {
     try {
-      final db = executor ?? await DatabaseService.instance.database;
+      final db = executor ?? await database;
       final maps = await db.query(
         DatabaseService.tableName,
         where: "localId=?",
@@ -202,7 +207,7 @@ class DatabaseService {
     DatabaseExecutor? executor,
   }) async {
     try {
-      final db = executor ?? await DatabaseService.instance.database;
+      final db = executor ?? await database;
       final maps = await db.query(
         DatabaseService.tableName,
         where: "remoteId=?",
@@ -224,7 +229,7 @@ class DatabaseService {
 
   Future<void> addItem(Item item, {DatabaseExecutor? executor}) async {
     try {
-      final db = executor ?? await DatabaseService.instance.database;
+      final db = executor ?? await database;
       await db.insert(DatabaseService.tableName, item.toDbmap());
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
@@ -237,7 +242,7 @@ class DatabaseService {
 
   Future<void> updateItem(Item item, {DatabaseExecutor? executor}) async {
     try {
-      final db = executor ?? await DatabaseService.instance.database;
+      final db = executor ?? await database;
       await db.update(
         DatabaseService.tableName,
         item.toDbmap(),
@@ -255,7 +260,7 @@ class DatabaseService {
 
   Future<void> deleteItem(String localId, {DatabaseExecutor? executor}) async {
     try {
-      final db = executor ?? await DatabaseService.instance.database;
+      final db = executor ?? await database;
       await db.delete(
         DatabaseService.tableName,
         where: "localId=?",

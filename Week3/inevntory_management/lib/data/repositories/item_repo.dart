@@ -7,11 +7,20 @@ import 'package:inevntory_management/models/item.dart';
 import 'package:inevntory_management/models/queue_model.dart';
 
 class ItemRepo {
-  final SyncQueueService _queueService = SyncQueueService();
-  final ApiService _apiService = ApiService();
-  final SyncService syncService = SyncService();
-  final DatabaseService _databaseService = DatabaseService.instance;
+  final SyncQueueService _queueService;
+  final ApiService _apiService;
+  final SyncService syncService;
+  final DatabaseService _databaseService;
 
+  ItemRepo({
+    required SyncQueueService queue,
+    required ApiService api,
+    required SyncService sync,
+    required DatabaseService db,
+  }) : _queueService = queue,
+       _apiService = api,
+       syncService = sync,
+       _databaseService = db;
   Future<List<Item>> getAllItems() async {
     try {
       return await _databaseService.getAllItems();
@@ -83,22 +92,22 @@ class ItemRepo {
   }
 
   Future<void> refreshFromRemote() async {
-  try {
-    final fetched = await _apiService.getAllItems();
-    await _databaseService.applyRemoteItems(
-      fetched.items,
-      fetched.skippedIds,
-    );
-  } on AppExceptions {
-    rethrow;
-  } catch (e, stackTrace) {
-    throw UnexpectedExeption(
-      message: 'Failed to refresh items from remote',
-      orignalError: e,
-      stackTrace: stackTrace,
-    );
+    try {
+      final fetched = await _apiService.getAllItems();
+      await _databaseService.applyRemoteItems(
+        fetched.items,
+        fetched.skippedIds,
+      );
+    } on AppExceptions {
+      rethrow;
+    } catch (e, stackTrace) {
+      throw UnexpectedExeption(
+        message: 'Failed to refresh items from remote',
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
   }
-}
 
   Future<List<SyncQueueModel>> getFailedOperations() async {
     try {

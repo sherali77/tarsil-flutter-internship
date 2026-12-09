@@ -8,9 +8,16 @@ import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/models/item.dart';
 
 class SyncService {
-  final _queueService = SyncQueueService();
-  final _apiService = ApiService();
-  final _databaseService = DatabaseService.instance;
+  final SyncQueueService _queueService;
+  final ApiService _apiService;
+  final DatabaseService _databaseService;
+  SyncService({
+    required SyncQueueService queue,
+    required ApiService api,
+    required DatabaseService db,
+  }) : _queueService = queue,
+       _apiService = api,
+       _databaseService = db;
   bool _isSyncing = false;
 
   Future<void> syncPendingItems() async {
@@ -57,7 +64,10 @@ class SyncService {
               );
             }
             final remoteItem = await _apiService.addItem(queuedItem);
-           await _databaseService.completeSyncedOp(op, remoteId: remoteItem.remoteId);
+            await _databaseService.completeSyncedOp(
+              op,
+              remoteId: remoteItem.remoteId,
+            );
           } else if (op.operation == 'update') {
             final localItem = await _databaseService.getItemById(op.localId);
             String? remoteId;
@@ -81,7 +91,10 @@ class SyncService {
 
             final itemToSync = queuedItem.copyWith(remoteId: remoteId);
             final remoteItem = await _apiService.updateItem(itemToSync);
-            await _databaseService.completeSyncedOp(op, remoteId: remoteItem.remoteId ?? remoteId);
+            await _databaseService.completeSyncedOp(
+              op,
+              remoteId: remoteItem.remoteId ?? remoteId,
+            );
           } else {
             throw Exception('Unknown operation: ${op.operation}');
           }

@@ -9,11 +9,9 @@ import 'dart:async';
 import 'package:inevntory_management/models/item.dart';
 
 class ApiService {
-  static final ApiService instance = ApiService._internal();
-  factory ApiService() => instance;
-  ApiService._internal();
-  final HttpClient _client = HttpClient();
-  String baseUrl = "https://6b07e4b058419b87a438c5a0.mockapi.io/api/Item";
+  final HttpClient _client;
+  final String baseUrl;
+  ApiService(this._client, {required this.baseUrl});
  Future<({List<Item> items, Set<String> skippedIds})> getAllItems() async {
   final response = await _client.get('$baseUrl/items');
 
