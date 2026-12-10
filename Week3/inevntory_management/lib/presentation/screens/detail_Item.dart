@@ -30,6 +30,7 @@ class DetailItem extends StatelessWidget {
         child: Consumer<ItemProvider>(
           builder: (context, itemProvider, child) {
             final currentItem = itemProvider.getItemById(item.localId) ?? item;
+            final busy = itemProvider.isSyncing;
             return Card(
               elevation: 3,
               shape: RoundedRectangleBorder(
@@ -83,8 +84,9 @@ class DetailItem extends StatelessWidget {
                         IconButton(
                           icon: const Icon(Icons.remove_circle_outline),
                           tooltip: 'Decrease stock',
-                          onPressed: currentItem.stock > 0
-                              ? () async {
+                          onPressed: (busy || currentItem.stock <= 0)
+                              ? null
+                              : () async {
                                   final provider = context.read<ItemProvider>();
                                   final messenger = ScaffoldMessenger.of(
                                     context,
@@ -103,30 +105,35 @@ class DetailItem extends StatelessWidget {
                                       ),
                                     );
                                   }
-                                }
-                              : null,
+                                },
                         ),
                         IconButton(
                           icon: const Icon(Icons.add_circle_outline),
                           tooltip: 'Increase stock',
-                          onPressed: () async {
-                            final provider = context.read<ItemProvider>();
-                            final messenger = ScaffoldMessenger.of(context);
-                            await provider.updateItem(
-                              currentItem.copyWith(
-                                stock: currentItem.stock + 1,
-                                updatedAt: DateTime.now(),
-                              ),
-                            );
-                            if (provider.errormsg != null &&
-                                provider.errormsg!.isNotEmpty) {
-                              messenger
-                                ..hideCurrentSnackBar()
-                                ..showSnackBar(
-                                  SnackBar(content: Text(provider.errormsg!)),
-                                );
-                            }
-                          },
+                          onPressed: busy
+                              ? null
+                              : () async {
+                                  final provider = context.read<ItemProvider>();
+                                  final messenger = ScaffoldMessenger.of(
+                                    context,
+                                  );
+                                  await provider.updateItem(
+                                    currentItem.copyWith(
+                                      stock: currentItem.stock + 1,
+                                      updatedAt: DateTime.now(),
+                                    ),
+                                  );
+                                  if (provider.errormsg != null &&
+                                      provider.errormsg!.isNotEmpty) {
+                                    messenger
+                                      ..hideCurrentSnackBar()
+                                      ..showSnackBar(
+                                        SnackBar(
+                                          content: Text(provider.errormsg!),
+                                        ),
+                                      );
+                                  }
+                                },
                         ),
                       ],
                     ),
@@ -171,7 +178,7 @@ class DetailItem extends StatelessWidget {
                                   final messenger = ScaffoldMessenger.of(
                                     context,
                                   );
-                                  final error = await itemProvider.syncItems(); 
+                                  final error = await itemProvider.syncItems();
                                   if (!context.mounted) return;
                                   messenger
                                     ..hideCurrentSnackBar()
