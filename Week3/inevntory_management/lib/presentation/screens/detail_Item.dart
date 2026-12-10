@@ -160,6 +160,9 @@ class DetailItem extends StatelessWidget {
                         IconButton(
                           icon: Icon(Icons.edit, color: Colors.green, size: 24),
                           onPressed: () {
+                            busy
+                                ? null
+                                :
                             Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -172,7 +175,7 @@ class DetailItem extends StatelessWidget {
                         ),
                         IconButton(
                           tooltip: 'Sync Now',
-                          onPressed: itemProvider.isSyncing
+                          onPressed: busy
                               ? null
                               : () async {
                                   final messenger = ScaffoldMessenger.of(
@@ -190,7 +193,7 @@ class DetailItem extends StatelessWidget {
                                       ),
                                     );
                                 },
-                          icon: itemProvider.isSyncing
+                          icon: busy
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
@@ -202,7 +205,9 @@ class DetailItem extends StatelessWidget {
                         ),
                         IconButton(
                           icon: Icon(Icons.delete, color: Colors.red, size: 24),
-                          onPressed: () {
+                          onPressed: busy
+                              ? null
+                              : () {
                             DeleteDialog().showDeleteConfirmation(
                               context,
                               currentItem.localId.toString(),
