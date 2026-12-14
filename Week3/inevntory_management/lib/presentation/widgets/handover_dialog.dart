@@ -1,44 +1,141 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:inevntory_management/presentation/providers/item_provider.dart';
+import 'package:provider/provider.dart';
+
 class HandoverDialog {
   void showHandoverConfirmation(BuildContext context, String? itemId) {
     showDialog(
       context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: const Text('Handover Item'),
-          actions: [
-            TextFormField(
-              decoration: const InputDecoration(
-                labelText: 'Recipient Name',
+      builder: (_) => _HandoverDialogContent(itemId: itemId),
+    );
+  }
+}
+
+class _HandoverDialogContent extends StatefulWidget {
+  final String? itemId;
+  const _HandoverDialogContent({required this.itemId});
+
+  @override
+  State<_HandoverDialogContent> createState() => _HandoverDialogContentState();
+}
+
+class _HandoverDialogContentState extends State<_HandoverDialogContent> {
+  final _nameController = TextEditingController();
+  Position? _position;
+  String? _locationStatus;
+  String? _nameError;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _useLocation() async {
+    final provider = context.read<ItemProvider>();
+    final pos = await provider.getLocationUser();
+    if (!mounted) return;
+    setState(() {
+      _position = pos;
+      _locationStatus = provider.locationMessage;
+    });
+  }
+
+  Future<void> _save() async {
+    final itemId = widget.itemId;
+    final name = _nameController.text.trim();
+
+    if (name.isEmpty) {
+      setState(() => _nameError = 'Recipient name is required');
+      return;
+    }
+    if (itemId == null) return;
+
+    setState(() {
+      _nameError = null;
+      _saving = true;
+    });
+
+    final provider = context.read<ItemProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+
+    final ok = await provider.addHandover(
+      itemLocalId: itemId,
+      recipientName: name,
+      position: _position,
+    );
+
+    if (!mounted) return;
+    if (ok) {
+      navigator.pop();
+      messenger.showSnackBar(const SnackBar(content: Text('Item handed over')));
+    } else {
+      setState(() => _saving = false);
+      messenger.showSnackBar(
+        SnackBar(content: Text(provider.errormsg ?? 'Could not save handover')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isLocating = context.watch<ItemProvider>().isLocating;
+
+    return AlertDialog(
+      title: const Text('Handover Item'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextFormField(
+            controller: _nameController,
+            decoration: InputDecoration(
+              labelText: 'Recipient Name',
+              errorText: _nameError,
+            ),
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: (isLocating || _saving) ? null : _useLocation,
+            icon: isLocating
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.my_location),
+            label: const Text('Use my location'),
+          ),
+          if (_position != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Location captured (±${_position!.accuracy.toStringAsFixed(0)} m)',
               ),
+            )
+          else if (_locationStatus != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_locationStatus!),
             ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-          children:[
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Item handed over')),
-                );
-              },
-              child: const Text(
-                'Handover',
-                style: TextStyle(
-                  color: Colors.blue,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-             TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-          ]
-            ),
-          ],
-        );
-      },
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: _saving ? null : _save,
+          child: const Text(
+            'Handover',
+            style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
     );
   }
 }

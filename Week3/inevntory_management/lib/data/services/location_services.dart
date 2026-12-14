@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:inevntory_management/core/errors/app_exceptions.dart';
 
@@ -17,14 +16,6 @@ class LocationService {
       }
 
       LocationPermission permission = await Geolocator.checkPermission();
-
-      if (permission == LocationPermission.always ||
-          permission == LocationPermission.whileInUse) {
-        SnackBar(
-          content: Text('Location permission granted.'),
-          duration: Duration(seconds: 2),
-        );
-      }
 
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();

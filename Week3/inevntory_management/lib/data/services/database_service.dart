@@ -145,8 +145,9 @@ class DatabaseService {
       itemLocalId TEXT NOT NULL REFERENCES inventory(localId),
       recepientName TEXT NOT NULL,
       signatureBase64 TEXT NOT NULL,
-      latitude REAL NOT NULL,
-      longitude REAL NOT NULL,
+      latitude REAL,
+      longitude REAL,
+      acuracymeters REAL,
       syncStatus TEXT NOT NULL DEFAULT 'pending',
       createdAt TEXT NOT NULL
     )

@@ -3,8 +3,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:inevntory_management/core/errors/app_exceptions.dart';
 import 'package:inevntory_management/core/errors/error_mapper.dart';
 import 'package:inevntory_management/data/repositories/item_repo.dart';
+import 'package:inevntory_management/models/handover_model.dart';
 import 'package:inevntory_management/models/item.dart';
 import 'package:inevntory_management/models/queue_model.dart';
+import 'package:uuid/uuid.dart';
 
 class ItemProvider extends ChangeNotifier {
   final ItemRepo itemrepo;
@@ -18,6 +20,8 @@ class ItemProvider extends ChangeNotifier {
   bool get isSyncing => _isSyncing;
   String? _locationMessage;
   String? get locationMessage => _locationMessage;
+  bool _isLocating = false;
+  bool get isLocating => _isLocating;
   List<Item> get items => List.unmodifiable(_itemList);
   List<SyncQueueModel> get failedDeletes =>
       _failedOps.where((op) => op.operation == 'delete').toList();
@@ -113,32 +117,60 @@ class ItemProvider extends ChangeNotifier {
     }
   }
 
- Future<void> getLocationUser() async {
-  setLoading(true);
+  Future<Position?> getLocationUser() async {
+    _isLocating = true;
+    setLoading(true);
 
-  try {
-    await itemrepo.getCurrentLocation();
+    try {
+      final pos = await itemrepo.getCurrentLocation();
+      _locationMessage = 'Location Granted';
+      _errormsg = null;
+      return pos;
+    } catch (e) {
+      final failure = ErrorMapper.map(e);
+      _errormsg = failure.message;
 
-    _locationMessage = 'Location Granted';
-    _errormsg = null;
-  } catch (e) {
-    final failure = ErrorMapper.map(e);
-    _errormsg = failure.message;
-
-    if (e is DisabledLocationException) {
-      _locationMessage = 'Location Disabled';
-    } else if (e is PermissionDeniedException) {
-      _locationMessage = 'Location Denied';
-    } else if (e is PermissionForeverDeniedException) {
-      _locationMessage = 'Location Denied Permanently';
-    } else {
-      _locationMessage = 'Unable to get location';
+      if (e is DisabledLocationException) {
+        _locationMessage = 'Location Disabled';
+      } else if (e is PermissionDeniedexception) {
+        _locationMessage = 'Location Denied';
+      } else if (e is PermissionForeverDeniedException) {
+        _locationMessage = 'Location Denied Permanently';
+      } else {
+        _locationMessage = 'Unable to get location';
+      }
+      return null;
+    } finally {
+      setLoading(false);
+      _isLocating = false;
+      notifyListeners();
     }
-  } finally {
-    setLoading(false);
-    notifyListeners();
   }
-}
+
+  Future<bool> addHandover({
+    required String itemLocalId,
+    required String recipientName,
+    Position? position,
+  }) async {
+    try {
+      final handover = HandOverModel(
+        id: const Uuid().v4(),
+        itemLocalId: itemLocalId,
+        recepientName: recipientName,
+        signatureBase64: '',
+        latitude: position?.latitude,
+        longitude: position?.longitude,
+        acuracymeters: position?.accuracy,
+      );
+      await itemrepo.addToHandoverQueue(handover);
+      _errormsg = null;
+      return true;
+    } catch (e) {
+      _errormsg = ErrorMapper.map(e).message;
+      notifyListeners();
+      return false;
+    }
+  }
 
   Future<String?>? _syncRun;
   Future<String?> syncItems() {

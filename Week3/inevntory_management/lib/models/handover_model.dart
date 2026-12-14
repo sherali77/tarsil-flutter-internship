@@ -4,8 +4,9 @@ class HandOverModel {
   String recepientName;
   String signatureBase64;
   DateTime createdAt;
-  double latitude;
-  double longitude;
+  double? latitude;
+  double? longitude;
+  double? acuracymeters;
   String syncStatus;
 
   HandOverModel({
@@ -16,6 +17,7 @@ class HandOverModel {
     this.syncStatus = "pending",
     required this.latitude,
     required this.longitude,
+    required this.acuracymeters,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
@@ -27,6 +29,7 @@ class HandOverModel {
     String? syncStatus,
     double? latitude,
     double? longitude,
+    double? acuracymeters,
     DateTime? createdAt,
   }) {
     return HandOverModel(
@@ -37,6 +40,7 @@ class HandOverModel {
       syncStatus: syncStatus ?? this.syncStatus,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
+      acuracymeters: acuracymeters ?? this.acuracymeters,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -49,6 +53,7 @@ class HandOverModel {
     'syncStatus': syncStatus,
     'latitude': latitude,
     'longitude': longitude,
+    'acuracymeters': acuracymeters,
     'createdAt': createdAt.toIso8601String(),
   };
   factory HandOverModel.fromHandOverMap(Map<String, dynamic> map) {
@@ -58,8 +63,9 @@ class HandOverModel {
       recepientName: map['recepientName']?.toString() ?? '',
       signatureBase64: map['signatureBase64']?.toString() ?? '',
       syncStatus: map['syncStatus']?.toString() ?? 'pending',
-      latitude: map['latitude'] as double? ?? 0.0,
-      longitude: map['longitude'] as double? ?? 0.0,
+      latitude: (map['latitude'] as num?)?.toDouble(),
+      longitude: (map['longitude'] as num?)?.toDouble(),
+      acuracymeters: (map['acuracymeters'] as num?)?.toDouble(),
       createdAt: DateTime.parse(map['createdAt'].toString()),
     );
   }
