@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:inevntory_management/core/errors/app_exceptions.dart';
 import 'package:inevntory_management/core/errors/error_mapper.dart';
 import 'package:inevntory_management/data/repositories/item_repo.dart';
 import 'package:inevntory_management/models/item.dart';
@@ -14,6 +16,8 @@ class ItemProvider extends ChangeNotifier {
   String? _errormsg;
   bool get isLoading => _isloading;
   bool get isSyncing => _isSyncing;
+  String? _locationMessage;
+  String? get locationMessage => _locationMessage;
   List<Item> get items => List.unmodifiable(_itemList);
   List<SyncQueueModel> get failedDeletes =>
       _failedOps.where((op) => op.operation == 'delete').toList();
@@ -109,41 +113,69 @@ class ItemProvider extends ChangeNotifier {
     }
   }
 
-  Future<String?>? _syncRun;
-Future<String?> syncItems() {
-  final running = _syncRun;
-  if (running != null) return running; 
-  final run = _runSync().whenComplete(() => _syncRun = null);
-  _syncRun = run;
-  return run;
-}
-Future<String?> _runSync() async {
-  _isSyncing = true;
+ Future<void> getLocationUser() async {
   setLoading(true);
-  String? errorMessage;
+
   try {
-    try {
-      await itemrepo.syncPendingitems();
-    } catch (e) {
-      errorMessage = ErrorMapper.map(e).message;
+    await itemrepo.getCurrentLocation();
+
+    _locationMessage = 'Location Granted';
+    _errormsg = null;
+  } catch (e) {
+    final failure = ErrorMapper.map(e);
+    _errormsg = failure.message;
+
+    if (e is DisabledLocationException) {
+      _locationMessage = 'Location Disabled';
+    } else if (e is PermissionDeniedException) {
+      _locationMessage = 'Location Denied';
+    } else if (e is PermissionForeverDeniedException) {
+      _locationMessage = 'Location Denied Permanently';
+    } else {
+      _locationMessage = 'Unable to get location';
     }
-    try {
-      await itemrepo.refreshFromRemote();
-    } catch (e) {
-      errorMessage ??= ErrorMapper.map(e).message;
-    }
-    _errormsg = errorMessage;
   } finally {
-    try {
-      await getItems();
-    } catch (e) {
-      _errormsg ??= ErrorMapper.map(e).message;
-    }
-    _isSyncing = false;
     setLoading(false);
+    notifyListeners();
   }
-  return _errormsg;
 }
+
+  Future<String?>? _syncRun;
+  Future<String?> syncItems() {
+    final running = _syncRun;
+    if (running != null) return running;
+    final run = _runSync().whenComplete(() => _syncRun = null);
+    _syncRun = run;
+    return run;
+  }
+
+  Future<String?> _runSync() async {
+    _isSyncing = true;
+    setLoading(true);
+    String? errorMessage;
+    try {
+      try {
+        await itemrepo.syncPendingitems();
+      } catch (e) {
+        errorMessage = ErrorMapper.map(e).message;
+      }
+      try {
+        await itemrepo.refreshFromRemote();
+      } catch (e) {
+        errorMessage ??= ErrorMapper.map(e).message;
+      }
+      _errormsg = errorMessage;
+    } finally {
+      try {
+        await getItems();
+      } catch (e) {
+        _errormsg ??= ErrorMapper.map(e).message;
+      }
+      _isSyncing = false;
+      setLoading(false);
+    }
+    return _errormsg;
+  }
 
   Future<void> getSoftdeletedItems() async {
     setLoading(true);

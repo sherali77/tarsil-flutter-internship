@@ -4,6 +4,7 @@ import 'package:inevntory_management/presentation/providers/item_provider.dart';
 import 'package:inevntory_management/presentation/screens/create_item.dart';
 import 'package:inevntory_management/presentation/utils/date_format.dart';
 import 'package:inevntory_management/presentation/widgets/delete_dialog.dart';
+import 'package:inevntory_management/presentation/widgets/handover_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -150,27 +151,21 @@ class DetailItem extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          (DateFormat.format(currentItem.updatedAt)),
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w200,
-                          ),
-                        ),
                         IconButton(
                           icon: Icon(Icons.edit, color: Colors.green, size: 24),
                           onPressed: () {
                             busy
                                 ? null
-                                :
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) {
-                                  return CreateItem(itemEdit: currentItem);
-                                },
-                              ),
-                            );
+                                : Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) {
+                                        return CreateItem(
+                                          itemEdit: currentItem,
+                                        );
+                                      },
+                                    ),
+                                  );
                           },
                         ),
                         IconButton(
@@ -204,17 +199,60 @@ class DetailItem extends StatelessWidget {
                               : const Icon(Icons.sync, color: Colors.blue),
                         ),
                         IconButton(
+                          icon: Icon(
+                            Icons.handshake,
+                            color: Colors.orange,
+                            size: 24,
+                          ),
+                          onPressed: busy
+                              ? null
+                              : () {
+                                  HandoverDialog().showHandoverConfirmation(
+                                    context,
+                                    currentItem.localId.toString(),
+                                  );
+                                },
+                        ),
+                        IconButton(
                           icon: Icon(Icons.delete, color: Colors.red, size: 24),
                           onPressed: busy
                               ? null
                               : () {
-                            DeleteDialog().showDeleteConfirmation(
-                              context,
-                              currentItem.localId.toString(),
-                            );
-                          },
+                                  DeleteDialog().showDeleteConfirmation(
+                                    context,
+                                    currentItem.localId.toString(),
+                                  );
+                                },
+                        ),
+                        IconButton(
+                          icon: Icon(
+                            Icons.location_city_outlined,
+                            color: Colors.amber,
+                            size: 24,
+                          ),
+                          onPressed: busy
+                              ? null
+                              : () async {
+                                  await itemProvider.getLocationUser();
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        itemProvider.locationMessage ??
+                                            'Something went wrong',
+                                      ),
+                                    ),
+                                  );
+                                },
                         ),
                       ],
+                    ),
+                    Text(
+                      (DateFormat.format(currentItem.updatedAt)),
+                      style: GoogleFonts.poppins(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w200,
+                      ),
                     ),
                   ],
                 ),

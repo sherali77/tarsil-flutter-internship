@@ -33,6 +33,15 @@ class ErrorMapper {
     if (error is ValidationException) {
       return ValidationFailure("Validation error occurred");
     }
+    if (error is PermissionDeniedexception) {
+      return PermissionDeniedFailure("Permission denied");
+    }
+    if (error is PermissionForeverDeniedException) {
+      return PermissionForeverDeniedFailure("Permission denied permanently");
+    }
+    if (error is DisabledLocationException) {
+      return DisabledLocationFailure("Location services are disabled");
+    }
     return UnexpectedFailure("An unexpected error occurred");
   }
 }

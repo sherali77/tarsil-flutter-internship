@@ -89,6 +89,30 @@ class ParsingException extends AppExceptions {
   });
 }
 
+class DisabledLocationException extends AppExceptions {
+  DisabledLocationException({
+    required super.message,
+    super.orignalError,
+    super.stackTrace,
+  });
+}
+
+class PermissionDeniedexception extends AppExceptions {
+  PermissionDeniedexception({
+    required super.message,
+    super.orignalError,
+    super.stackTrace,
+  });
+}
+
+class PermissionForeverDeniedException extends AppExceptions {
+  PermissionForeverDeniedException({
+    required super.message,
+    super.orignalError,
+    super.stackTrace,
+  });
+}
+
 class UnknownException extends AppExceptions {
   UnknownException({required super.message});
 }

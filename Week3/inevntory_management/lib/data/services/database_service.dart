@@ -5,6 +5,7 @@ import 'package:inevntory_management/core/errors/app_exceptions.dart';
 import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/models/item.dart';
 import 'package:inevntory_management/models/queue_model.dart';
+import 'package:inevntory_management/models/handover_model.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
@@ -15,9 +16,8 @@ class DatabaseService {
 
   DatabaseService({
     required SyncQueueService queue,
-    String dbName = 'inventory.db',
-  })  : _queueService = queue,
-        _dbName = dbName;
+    this._dbName = 'inventory.db',
+  }) : _queueService = queue;
 
   Future<Database>? _db;
   Future<Database> get database async {
@@ -30,6 +30,7 @@ class DatabaseService {
       rethrow;
     }
   }
+
   static final tableName = 'inventory';
   static final localIdColumn = 'localId';
   static final remoteIdColumn = 'remoteId';
@@ -40,16 +41,19 @@ class DatabaseService {
   static final updatedAtColumn = 'updatedAt';
   static final syncStatusColumn = 'syncStatus';
   Future<Database> _initdb(String filepath) async {
-  final path = filepath == inMemoryDatabasePath
-      ? filepath
-      : join(await getDatabasesPath(), filepath);
-  return openDatabase(
-    path,
-    version: 3,
-    onCreate: _createDb,
-    onUpgrade: _upgradedb,
-  );
-}
+    final path = filepath == inMemoryDatabasePath
+        ? filepath
+        : join(await getDatabasesPath(), filepath);
+    return openDatabase(
+      path,
+      version: 4,
+      onCreate: _createDb,
+      onUpgrade: _upgradedb,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
+    );
+  }
 
   Future _createDb(Database db, int version) async {
     await db.execute('''
@@ -65,6 +69,7 @@ class DatabaseService {
     )
   ''');
     await _createSyncQueueTable(db);
+    await _createHandoverTable(db);
   }
 
   Future<void> _upgradedb(Database db, int oldVersion, int newVersion) async {
@@ -114,6 +119,9 @@ class DatabaseService {
     if (oldVersion < 3) {
       await _createSyncQueueTable(db);
     }
+    if (oldVersion < 4) {
+     await _createHandoverTable(db);
+    }
   }
 
   Future<void> _createSyncQueueTable(Database db) async {
@@ -127,6 +135,20 @@ class DatabaseService {
       status TEXT NOT NULL DEFAULT 'pending',
       createdAt TEXT NOT NULL,
       lastError TEXT
+    )
+  ''');
+  }
+  Future<void> _createHandoverTable(Database db) async {
+    await db.execute('''
+    CREATE TABLE handover (
+      id TEXT PRIMARY KEY NOT NULL,
+      itemLocalId TEXT NOT NULL REFERENCES inventory(localId),
+      recepientName TEXT NOT NULL,
+      signatureBase64 TEXT NOT NULL,
+      latitude REAL NOT NULL,
+      longitude REAL NOT NULL,
+      syncStatus TEXT NOT NULL DEFAULT 'pending',
+      createdAt TEXT NOT NULL
     )
   ''');
   }
@@ -506,6 +528,54 @@ class DatabaseService {
         message: 'failed to apply remote items',
         orignalError: e,
         stackTrace: st,
+      );
+    }
+  }
+  Future<void> addHandover(HandOverModel handover, {DatabaseExecutor? executor}) async {
+    try {
+      final db = executor ?? await database;
+      await db.insert('handover', handover.toHandOverMap());
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: "failed to add handover",
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+  Future<List<HandOverModel>> getAllHandovers({DatabaseExecutor? executor}) async {
+    try {
+      final db = executor ?? await database;
+      final List<Map<String, dynamic>> maps = await db.query(
+        'handover',
+      );
+      return maps.map((e) => HandOverModel.fromHandOverMap(e)).toList();
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: "failed to load handovers",
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+  Future<HandOverModel?> getHandoverById(String id, {DatabaseExecutor? executor}) async {
+    try {
+      final db = executor ?? await database;
+      final maps = await db.query(
+        'handover',
+        where: "id=?",
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (maps.isNotEmpty) {
+        return HandOverModel.fromHandOverMap(maps.first);
+      }
+      return null;
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: "failed to retrieve handover",
+        orignalError: e,
+        stackTrace: stackTrace,
       );
     }
   }

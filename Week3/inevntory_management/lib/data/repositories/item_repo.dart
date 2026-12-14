@@ -1,8 +1,11 @@
+import 'package:geolocator/geolocator.dart';
 import 'package:inevntory_management/core/errors/app_exceptions.dart';
 import 'package:inevntory_management/data/services/api_service.dart';
 import 'package:inevntory_management/data/services/database_service.dart';
+import 'package:inevntory_management/data/services/location_services.dart';
 import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/data/services/sync_service.dart';
+import 'package:inevntory_management/models/handover_model.dart';
 import 'package:inevntory_management/models/item.dart';
 import 'package:inevntory_management/models/queue_model.dart';
 
@@ -11,6 +14,7 @@ class ItemRepo {
   final ApiService _apiService;
   final SyncService syncService;
   final DatabaseService _databaseService;
+  final LocationService _locationService = LocationService();
 
   ItemRepo({
     required SyncQueueService queue,
@@ -145,6 +149,48 @@ class ItemRepo {
     } catch (e, stackTrace) {
       throw UnexpectedExeption(
         message: 'Failed to get pending deleted items',
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<void> addToHandoverQueue(HandOverModel handover) async {
+    try {
+      await _databaseService.addHandover(handover);
+    } on AppExceptions {
+      rethrow;
+    } catch (e, stackTrace) {
+      throw UnexpectedExeption(
+        message: 'Failed to add item to handover queue',
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<List<HandOverModel>> getPendingHandovers() async {
+    try {
+      return await _databaseService.getAllHandovers();
+    } on AppExceptions {
+      rethrow;
+    } catch (e, stackTrace) {
+      throw UnexpectedExeption(
+        message: 'Failed to get pending handovers',
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<Position>getCurrentLocation() async {
+    try {
+      return await _locationService.getLocation();
+    } on AppExceptions {
+      rethrow;
+    } catch (e, stackTrace) {
+      throw UnexpectedExeption(
+        message: 'Failed to get current location',
         orignalError: e,
         stackTrace: stackTrace,
       );
