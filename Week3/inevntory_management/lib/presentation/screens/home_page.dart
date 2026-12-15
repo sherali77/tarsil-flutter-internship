@@ -4,6 +4,7 @@ import 'package:inevntory_management/models/item.dart';
 import 'package:inevntory_management/presentation/providers/item_provider.dart';
 import 'package:inevntory_management/presentation/screens/create_item.dart';
 import 'package:inevntory_management/presentation/screens/detail_Item.dart';
+import 'package:inevntory_management/presentation/screens/map_view.dart';
 import 'package:inevntory_management/presentation/screens/pendings_items.dart';
 import 'package:inevntory_management/presentation/widgets/empty_state.dart';
 import 'package:inevntory_management/presentation/widgets/item_card.dart';
@@ -78,6 +79,18 @@ class _HomeState extends State<HomePage> {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const PendingItemsScreen(),
+                ),
+              );
+            },
+          ),
+           IconButton(
+            icon: const Icon(Icons.map, color: Colors.white),
+            tooltip: 'map',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const MapView(),
                 ),
               );
             },
