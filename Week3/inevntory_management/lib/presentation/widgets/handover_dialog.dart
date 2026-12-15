@@ -99,7 +99,7 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
           ),
           const SizedBox(height: 16),
           OutlinedButton.icon(
-            onPressed: (isLocating || _saving) ? null : _useLocation,
+            onPressed:(isLocating || _saving) ? null : _useLocation,
             icon: isLocating
                 ? const SizedBox(
                     width: 16,
@@ -108,12 +108,13 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
                   )
                 : const Icon(Icons.my_location),
             label: const Text('Use my location'),
+            
           ),
           if (_position != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'Location captured (±${_position!.accuracy.toStringAsFixed(0)} m)',
+                'Location captured (±${_position!.accuracy.toStringAsFixed(0)})',
               ),
             )
           else if (_locationStatus != null)
@@ -129,7 +130,7 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
           child: const Text('Cancel'),
         ),
         TextButton(
-          onPressed: _saving ? null : _save,
+          onPressed: (_saving || _position == null) ? null : _save,
           child: const Text(
             'Handover',
             style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),

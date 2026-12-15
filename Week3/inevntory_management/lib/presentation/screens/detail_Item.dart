@@ -5,7 +5,6 @@ import 'package:inevntory_management/presentation/screens/create_item.dart';
 import 'package:inevntory_management/presentation/utils/date_format.dart';
 import 'package:inevntory_management/presentation/widgets/delete_dialog.dart';
 import 'package:inevntory_management/presentation/widgets/handover_dialog.dart';
-import 'package:inevntory_management/presentation/widgets/location_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -216,30 +215,13 @@ class DetailItem extends StatelessWidget {
                         ),
                         IconButton(
                           icon: Icon(Icons.delete, color: Colors.red, size: 24),
-                          onPressed: busy
-                              ? null
-                              : () {
+                          onPressed:() {
                                   DeleteDialog().showDeleteConfirmation(
                                     context,
                                     currentItem.localId.toString(),
                                   );
                                 },
                         ),
-                        // IconButton(
-                        //   icon: Icon(
-                        //     Icons.location_city_outlined,
-                        //     color: Colors.amber,
-                        //     size: 24,
-                        //   ),
-                        //   onPressed: busy
-                        //       ? null
-                        //       : () async {
-                        //           DialogLocation().showLocationConfirmation(
-                        //             context,
-                        //             currentItem.localId.toString(),
-                        //           );
-                        //         },
-                        // ),
                       ],
                     ),
                     Text(

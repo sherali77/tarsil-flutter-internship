@@ -26,10 +26,10 @@ class ItemProvider extends ChangeNotifier {
   List<SyncQueueModel> get failedDeletes =>
       _failedOps.where((op) => op.operation == 'delete').toList();
   String? get errormsg => _errormsg;
-
   List<SyncQueueModel> _softDeletedItems = [];
-
   List<SyncQueueModel> get softDeletedItems => _softDeletedItems;
+  List<HandOverModel> _handoverList = [];
+  List<HandOverModel> get handoverList => List.unmodifiable(_handoverList);
 
   void setLoading(bool value) {
     _isloading = value;
@@ -58,6 +58,19 @@ class ItemProvider extends ChangeNotifier {
     } catch (e) {
       final faliure = ErrorMapper.map(e);
       _errormsg = faliure.message;
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  Future<void> loadHandOver() async {
+    setLoading(true);
+    try {
+       _handoverList = await itemrepo.getPendingHandovers();
+      _errormsg = null;
+    } catch (e) {
+      final failure = ErrorMapper.map(e);
+      _errormsg = failure.message;
     } finally {
       setLoading(false);
     }
@@ -143,7 +156,6 @@ class ItemProvider extends ChangeNotifier {
     } finally {
       setLoading(false);
       _isLocating = false;
-      notifyListeners();
     }
   }
 
