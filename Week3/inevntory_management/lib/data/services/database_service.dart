@@ -120,7 +120,7 @@ class DatabaseService {
       await _createSyncQueueTable(db);
     }
     if (oldVersion < 4) {
-     await _createHandoverTable(db);
+      await _createHandoverTable(db);
     }
   }
 
@@ -138,6 +138,7 @@ class DatabaseService {
     )
   ''');
   }
+
   Future<void> _createHandoverTable(Database db) async {
     await db.execute('''
     CREATE TABLE handover (
@@ -388,6 +389,18 @@ class DatabaseService {
         if (item == null) {
           throw UnexpectedExeption(message: 'Item not found');
         }
+        final hasHandover = await txn.query(
+          'handover',
+          columns: ['id'],
+          where: 'itemLocalId = ?',
+          whereArgs: [localId],
+          limit: 1,
+        );
+        if (hasHandover.isNotEmpty) {
+          throw ConflictExceptions(
+            message: 'This item has handover records and cannot be deleted',
+          );
+        }
         final neverSynced = item.remoteId == null || item.remoteId!.isEmpty;
         if (neverSynced) {
           await _queueService.deleteAllPendingForLocalId(
@@ -532,7 +545,11 @@ class DatabaseService {
       );
     }
   }
-  Future<void> addHandover(HandOverModel handover, {DatabaseExecutor? executor}) async {
+
+  Future<void> addHandover(
+    HandOverModel handover, {
+    DatabaseExecutor? executor,
+  }) async {
     try {
       final db = executor ?? await database;
       await db.insert('handover', handover.toHandOverMap());
@@ -544,12 +561,13 @@ class DatabaseService {
       );
     }
   }
-  Future<List<HandOverModel>> getAllHandovers({DatabaseExecutor? executor}) async {
+
+  Future<List<HandOverModel>> getAllHandovers({
+    DatabaseExecutor? executor,
+  }) async {
     try {
       final db = executor ?? await database;
-      final List<Map<String, dynamic>> maps = await db.query(
-        'handover',
-      );
+      final List<Map<String, dynamic>> maps = await db.query('handover');
       return maps.map((e) => HandOverModel.fromHandOverMap(e)).toList();
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
@@ -559,7 +577,11 @@ class DatabaseService {
       );
     }
   }
-  Future<HandOverModel?> getHandoverById(String id, {DatabaseExecutor? executor}) async {
+
+  Future<HandOverModel?> getHandoverById(
+    String id, {
+    DatabaseExecutor? executor,
+  }) async {
     try {
       final db = executor ?? await database;
       final maps = await db.query(

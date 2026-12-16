@@ -163,13 +163,14 @@ class ItemProvider extends ChangeNotifier {
     required String itemLocalId,
     required String recipientName,
     Position? position,
+    required String sigbase64,
   }) async {
     try {
       final handover = HandOverModel(
         id: const Uuid().v4(),
         itemLocalId: itemLocalId,
         recepientName: recipientName,
-        signatureBase64: '',
+        signatureBase64: sigbase64,
         latitude: position?.latitude,
         longitude: position?.longitude,
         acuracymeters: position?.accuracy,

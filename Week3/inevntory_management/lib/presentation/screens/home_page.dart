@@ -83,15 +83,13 @@ class _HomeState extends State<HomePage> {
               );
             },
           ),
-           IconButton(
+          IconButton(
             icon: const Icon(Icons.map, color: Colors.white),
             tooltip: 'map',
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (context) => const MapView(),
-                ),
+                MaterialPageRoute(builder: (context) => const MapView()),
               );
             },
           ),

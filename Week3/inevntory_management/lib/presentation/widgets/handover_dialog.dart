@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:inevntory_management/presentation/providers/item_provider.dart';
+import 'package:inevntory_management/presentation/utils/signature_codec.dart';
+import 'package:inevntory_management/presentation/widgets/signature_pad.dart';
 import 'package:provider/provider.dart';
 
 class HandoverDialog {
@@ -24,6 +26,7 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
   final _nameController = TextEditingController();
   Position? _position;
   String? _locationStatus;
+  final _pad = SignaturePadController();
   String? _nameError;
   bool _saving = false;
 
@@ -51,6 +54,13 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
       setState(() => _nameError = 'Recipient name is required');
       return;
     }
+    if (_pad.isempty) {
+      await encodeSignature(_pad);
+      if (!mounted) return;
+      setState(() {
+        _nameError = "Signature is required";
+      });
+    }
     if (itemId == null) return;
 
     setState(() {
@@ -61,11 +71,17 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
     final provider = context.read<ItemProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    final signature = await encodeSignature(_pad); 
+    if (!mounted) return; 
+    if (signature == null) {
+      return;
+    }
 
     final ok = await provider.addHandover(
       itemLocalId: itemId,
       recipientName: name,
       position: _position,
+      sigbase64: signature,
     );
 
     if (!mounted) return;
@@ -85,6 +101,7 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
     final isLocating = context.watch<ItemProvider>().isLocating;
 
     return AlertDialog(
+      scrollable: true,
       title: const Text('Handover Item'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -99,7 +116,7 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
           ),
           const SizedBox(height: 16),
           OutlinedButton.icon(
-            onPressed:(isLocating || _saving) ? null : _useLocation,
+            onPressed: (isLocating || _saving) ? null : _useLocation,
             icon: isLocating
                 ? const SizedBox(
                     width: 16,
@@ -108,7 +125,6 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
                   )
                 : const Icon(Icons.my_location),
             label: const Text('Use my location'),
-            
           ),
           if (_position != null)
             Padding(
@@ -122,6 +138,15 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(_locationStatus!),
             ),
+          const SizedBox(height: 16),
+          SignaturePad(controller: _pad),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _saving ? null : _pad.clear,
+              child: const Text('Clear'),
+            ),
+          ),
         ],
       ),
       actions: [
