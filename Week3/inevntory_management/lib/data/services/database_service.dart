@@ -578,6 +578,29 @@ class DatabaseService {
     }
   }
 
+  Future<HandOverModel?> getLatestHandover(String itemLocalId) async {
+    try {
+      final db = await database;
+      final handitem = await db.query(
+        'handover',
+        where: "itemLocalId=?",
+        whereArgs: [itemLocalId],
+        orderBy: 'createdAt DESC',  
+        limit: 1,
+      );
+      if (handitem.isNotEmpty) {
+        return HandOverModel.fromHandOverMap(handitem.first);
+      }
+      return null;
+    } on DatabaseException catch (e, stackTrace) {
+      throw DataBaseException(
+        message: "failed to get latest handover",
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   Future<HandOverModel?> getHandoverById(
     String id, {
     DatabaseExecutor? executor,

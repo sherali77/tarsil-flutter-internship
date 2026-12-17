@@ -55,11 +55,9 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
       return;
     }
     if (_pad.isempty) {
-      await encodeSignature(_pad);
-      if (!mounted) return;
-      setState(() {
-        _nameError = "Signature is required";
-      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text("signature is required")));
+      return;
     }
     if (itemId == null) return;
 
@@ -71,8 +69,8 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
     final provider = context.read<ItemProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
-    final signature = await encodeSignature(_pad); 
-    if (!mounted) return; 
+    final signature = await encodeSignature(_pad);
+    if (!mounted) return;
     if (signature == null) {
       return;
     }

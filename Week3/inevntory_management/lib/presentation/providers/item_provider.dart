@@ -30,6 +30,8 @@ class ItemProvider extends ChangeNotifier {
   List<SyncQueueModel> get softDeletedItems => _softDeletedItems;
   List<HandOverModel> _handoverList = [];
   List<HandOverModel> get handoverList => List.unmodifiable(_handoverList);
+  HandOverModel? _latestHandover;
+  HandOverModel? get latesthandover => _latestHandover;
 
   void setLoading(bool value) {
     _isloading = value;
@@ -66,11 +68,26 @@ class ItemProvider extends ChangeNotifier {
   Future<void> loadHandOver() async {
     setLoading(true);
     try {
-       _handoverList = await itemrepo.getPendingHandovers();
+      _handoverList = await itemrepo.getPendingHandovers();
       _errormsg = null;
     } catch (e) {
       final failure = ErrorMapper.map(e);
       _errormsg = failure.message;
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  Future<void> loadLatesthandover(String itemLocalId) async {
+    setLoading(true);
+    _latestHandover = null;
+    try {
+      _latestHandover = await itemrepo.getlatestHandover(itemLocalId);
+      _errormsg = null;
+    } catch (e) {
+      final failure = ErrorMapper.map(e);
+      _errormsg = failure.message;
+      _latestHandover = null;
     } finally {
       setLoading(false);
     }
@@ -177,6 +194,7 @@ class ItemProvider extends ChangeNotifier {
       );
       await itemrepo.addToHandoverQueue(handover);
       _errormsg = null;
+      await loadLatesthandover(itemLocalId);
       return true;
     } catch (e) {
       _errormsg = ErrorMapper.map(e).message;

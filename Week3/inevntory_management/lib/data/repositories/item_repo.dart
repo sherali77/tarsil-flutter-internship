@@ -183,7 +183,21 @@ class ItemRepo {
     }
   }
 
-  Future<Position>getCurrentLocation() async {
+  Future<HandOverModel?> getlatestHandover(String itemLocalId) async {
+    try {
+      return await _databaseService.getLatestHandover(itemLocalId);
+    } on AppExceptions {
+      rethrow;
+    } catch (e, stacktrace) {
+      throw UnexpectedExeption(
+        message: "Failed to get latest hanover",
+        orignalError: e,
+        stackTrace: stacktrace,
+      );
+    }
+  }
+
+  Future<Position> getCurrentLocation() async {
     try {
       return await _locationService.getLocation();
     } on AppExceptions {

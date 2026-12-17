@@ -5,12 +5,28 @@ import 'package:inevntory_management/presentation/screens/create_item.dart';
 import 'package:inevntory_management/presentation/utils/date_format.dart';
 import 'package:inevntory_management/presentation/widgets/delete_dialog.dart';
 import 'package:inevntory_management/presentation/widgets/handover_dialog.dart';
+import 'package:inevntory_management/presentation/widgets/signature_view.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-class DetailItem extends StatelessWidget {
+class DetailItem extends StatefulWidget {
   final Item item;
   const DetailItem({super.key, required this.item});
+
+  @override
+  State<DetailItem> createState() => _DetailItemState();
+}
+
+class _DetailItemState extends State<DetailItem> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (!mounted) return;
+      context.read<ItemProvider>().loadLatesthandover(widget.item.localId);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -30,7 +46,9 @@ class DetailItem extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Consumer<ItemProvider>(
           builder: (context, itemProvider, child) {
-            final currentItem = itemProvider.getItemById(item.localId) ?? item;
+            final currentItem =
+                itemProvider.getItemById(widget.item.localId) ?? widget.item;
+            final handover = itemProvider.latesthandover;
             final busy = itemProvider.isSyncing;
             return Card(
               elevation: 3,
@@ -215,12 +233,12 @@ class DetailItem extends StatelessWidget {
                         ),
                         IconButton(
                           icon: Icon(Icons.delete, color: Colors.red, size: 24),
-                          onPressed:() {
-                                  DeleteDialog().showDeleteConfirmation(
-                                    context,
-                                    currentItem.localId.toString(),
-                                  );
-                                },
+                          onPressed: () {
+                            DeleteDialog().showDeleteConfirmation(
+                              context,
+                              currentItem.localId.toString(),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -231,6 +249,41 @@ class DetailItem extends StatelessWidget {
                         fontWeight: FontWeight.w200,
                       ),
                     ),
+                    SizedBox(height: 15),
+                    if (handover != null) ...[
+                      Text(
+                        "Handover Details",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            "To: ${handover.recepientName}",
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            "Lat,Lng: ${handover.latitude}' , ${handover.longitude}'",
+                            style: TextStyle(fontSize: 14),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 10),
+                      Text(
+                        "Deliverd: ${(DateFormat.format(handover.createdAt))}",
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      const SizedBox(height: 10),
+                      SignatureView(base64Text: handover.signatureBase64),
+                    ],
                   ],
                 ),
               ),
