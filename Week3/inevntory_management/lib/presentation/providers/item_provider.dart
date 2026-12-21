@@ -236,16 +236,17 @@ class ItemProvider extends ChangeNotifier {
       try {
         await getItems();
       } catch (e) {
-        _errormsg ??= ErrorMapper.map(e).message;
+        errorMessage ??= ErrorMapper.map(e).message;
       }
       final openId = _openItemId;
       if (openId != null) {
         await loadLatesthandover(openId);
       }
+      _errormsg = errorMessage;
       _isSyncing = false;
       setLoading(false);
     }
-    return _errormsg;
+    return errorMessage;
   }
 
   Future<void> getSoftdeletedItems() async {

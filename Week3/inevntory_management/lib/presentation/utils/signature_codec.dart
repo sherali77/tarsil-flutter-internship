@@ -7,6 +7,7 @@ import 'package:inevntory_management/presentation/widgets/signature_pad.dart';
 
 const double signatureWidth = 300;
 const double signatureHeight = 150;
+const int maxSignatureLength = 100000;
 
 Future<String?> encodeSignature(SignaturePadController controller) async {
   const size = Size(signatureWidth, signatureHeight);

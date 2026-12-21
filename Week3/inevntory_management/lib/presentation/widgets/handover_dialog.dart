@@ -71,7 +71,23 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
     final navigator = Navigator.of(context);
     final signature = await encodeSignature(_pad);
     if (!mounted) return;
+
     if (signature == null) {
+      setState(() => _saving = false); 
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Could not read the signature, try again'),
+        ),
+      );
+      return;
+    }
+    if (signature.length > maxSignatureLength) {
+      setState(() => _saving = false);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Signature is too large, please sign again smaller'),
+        ),
+      );
       return;
     }
 

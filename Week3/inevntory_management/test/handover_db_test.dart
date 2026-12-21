@@ -27,11 +27,13 @@ HandOverModel testHandover({String itemLocalId = 'item-1'}) => HandOverModel(
   itemLocalId: itemLocalId,
   recepientName: 'Ali',
   latitude: 31.5204,
-  longitude: 31.5204,
-  acuracymeters: 31.5204,
+  longitude: 74.3587,
+  acuracymeters: 12.5,
   signatureBase64: 'abc',
   createdAt: DateTime.parse('2026-12-11T10:00:00.000'),
-  syncStatus: 'pending', remoteId: '', lastError: '',
+  syncStatus: 'pending',
+  remoteId: null,
+  lastError: null,
 );
 
 void main() {
@@ -56,7 +58,8 @@ void main() {
       expect(saved!.itemLocalId, 'item-1');
       expect(saved.recepientName, 'Ali');
       expect(saved.latitude, 31.5204);
-      expect(saved.longitude, 31.5204);
+      expect(saved.longitude, 74.3587);
+      expect(saved.acuracymeters, 12.5);
       expect(saved.signatureBase64, 'abc');
       expect(saved.syncStatus, 'pending');
     });
@@ -67,19 +70,22 @@ void main() {
         id: 'handover-2',
         itemLocalId: 'item-1',
         recepientName: 'Sara',
-        latitude: 31.5204,
-        longitude: 31.5204,
-        acuracymeters: 31.5204,
+        latitude: null,
+        longitude: null,
+        acuracymeters: null,
         signatureBase64: 'abc',
         createdAt: DateTime.now(),
-        syncStatus: 'pending', remoteId: '', lastError: '',
+        syncStatus: 'pending',
+        remoteId: null,
+        lastError: null,
       );
 
       await db.addHandover(noLocation);
       final saved = await db.getHandoverById('handover-2');
 
-      expect(saved!.latitude, 31.5204);
-      expect(saved.longitude, 31.5204);
+      expect(saved!.latitude, isNull);
+      expect(saved.longitude, isNull);
+      expect(saved.acuracymeters, isNull);
     });
 
     test('handover with a missing item is rejected', () async {
@@ -94,10 +100,10 @@ void main() {
     });
   });
 
-  group('Migration v3 -> v4', () {
+  group('Migration v3 -> v5', () {
     const dbName = 'upgrade_test.db';
 
-    test('old v3 database with data upgrades without losing items', () async {
+    test('old v3 database upgrades to v5 without losing items', () async {
       final path = join(await getDatabasesPath(), dbName);
       await deleteDatabase(path);
 
@@ -139,7 +145,7 @@ void main() {
       final db = buildDb(dbName);
       final raw = await db.database;
 
-      expect(await raw.getVersion(), 4);
+      expect(await raw.getVersion(), 5);
 
       final items = await db.getAllItems();
       expect(items.length, 1);
@@ -151,6 +157,10 @@ void main() {
         whereArgs: ['table', 'handover'],
       );
       expect(tables, isNotEmpty);
+      final cols = (await raw.rawQuery('PRAGMA table_info(handover)'))
+          .map((r) => r['name'])
+          .toList();
+      expect(cols, containsAll(['remoteId', 'lastError']));
 
       await db.addHandover(testHandover());
       expect(await db.getHandoverById('handover-1'), isNotNull);

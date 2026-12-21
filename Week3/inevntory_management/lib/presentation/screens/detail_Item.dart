@@ -300,11 +300,6 @@ class _DetailItemState extends State<DetailItem> {
                           children: [
                             Chip(
                               label: Text(handover.syncStatus),
-                              backgroundColor: handover.syncStatus == 'synced'
-                                  ? Colors.green.shade100
-                                  : handover.syncStatus == 'failed'
-                                  ? Colors.red.shade100
-                                  : Colors.orange.shade100,
                             ),
                             const Spacer(),
                             if (handover.syncStatus == 'failed' ||
