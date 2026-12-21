@@ -283,7 +283,10 @@ class _DetailItemState extends State<DetailItem> {
                               ),
                             ),
                             Text(
-                              "Lat,Lng: ${handover.latitude}' , ${handover.longitude}'",
+                              handover.latitude == null ||
+                                      handover.longitude == null
+                                  ? "No location recorded"
+                                  : "Lat,Lng: ${handover.latitude}, ${handover.longitude}",
                               style: TextStyle(fontSize: 14),
                             ),
                           ],
@@ -298,9 +301,7 @@ class _DetailItemState extends State<DetailItem> {
                         const SizedBox(height: 10),
                         Row(
                           children: [
-                            Chip(
-                              label: Text(handover.syncStatus),
-                            ),
+                            Chip(label: Text(handover.syncStatus)),
                             const Spacer(),
                             if (handover.syncStatus == 'failed' ||
                                 handover.syncStatus == 'pending')

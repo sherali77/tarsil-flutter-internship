@@ -1,30 +1,31 @@
-import 'package:geolocator/geolocator.dart';
 import 'package:inevntory_management/core/errors/app_exceptions.dart';
 import 'package:inevntory_management/data/services/api_service.dart';
 import 'package:inevntory_management/data/services/database_service.dart';
-import 'package:inevntory_management/data/services/location_services.dart';
 import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/data/services/sync_service.dart';
 import 'package:inevntory_management/models/handover_model.dart';
 import 'package:inevntory_management/models/item.dart';
+import 'package:inevntory_management/models/location_model.dart';
 import 'package:inevntory_management/models/queue_model.dart';
-
+import 'package:inevntory_management/data/services/location_service_interface.dart';
 class ItemRepo {
   final SyncQueueService _queueService;
   final ApiService _apiService;
   final SyncService syncService;
   final DatabaseService _databaseService;
-  final LocationService _locationService = LocationService();
+  final LocationServiceInterface _locationService;
 
   ItemRepo({
     required SyncQueueService queue,
     required ApiService api,
     required SyncService sync,
     required DatabaseService db,
+    required LocationServiceInterface locationService,
   }) : _queueService = queue,
        _apiService = api,
        syncService = sync,
-       _databaseService = db;
+       _databaseService = db,
+       _locationService = locationService;
   Future<List<Item>> getAllItems() async {
     try {
       return await _databaseService.getAllItems();
@@ -197,7 +198,7 @@ class ItemRepo {
     }
   }
 
-  Future<Position> getCurrentLocation() async {
+  Future<LocationModel> getCurrentLocation() async {
     try {
       return await _locationService.getLocation();
     } on AppExceptions {

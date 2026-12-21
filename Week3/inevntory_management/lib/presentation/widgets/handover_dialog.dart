@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:inevntory_management/models/location_model.dart';
 import 'package:inevntory_management/presentation/providers/item_provider.dart';
 import 'package:inevntory_management/presentation/utils/signature_codec.dart';
 import 'package:inevntory_management/presentation/widgets/signature_pad.dart';
@@ -24,7 +24,7 @@ class _HandoverDialogContent extends StatefulWidget {
 
 class _HandoverDialogContentState extends State<_HandoverDialogContent> {
   final _nameController = TextEditingController();
-  Position? _position;
+  LocationModel? _position;
   String? _locationStatus;
   final _pad = SignaturePadController();
   String? _nameError;
@@ -73,7 +73,7 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
     if (!mounted) return;
 
     if (signature == null) {
-      setState(() => _saving = false); 
+      setState(() => _saving = false);
       messenger.showSnackBar(
         const SnackBar(
           content: Text('Could not read the signature, try again'),
@@ -151,7 +151,13 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(_locationStatus!),
+            )
+          else
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('Location is optional. You can continue without it.'),
             ),
+
           const SizedBox(height: 16),
           SignaturePad(controller: _pad),
           Align(
@@ -169,7 +175,7 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
           child: const Text('Cancel'),
         ),
         TextButton(
-          onPressed: (_saving || _position == null) ? null : _save,
+          onPressed: (_saving) ? null : _save,
           child: const Text(
             'Handover',
             style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),

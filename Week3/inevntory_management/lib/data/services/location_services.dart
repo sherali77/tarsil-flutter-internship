@@ -2,17 +2,17 @@ import 'dart:async';
 
 import 'package:geolocator/geolocator.dart';
 import 'package:inevntory_management/core/errors/app_exceptions.dart';
+import 'package:inevntory_management/data/services/location_service_interface.dart';
+import 'package:inevntory_management/models/location_model.dart';
 
-class LocationService {
-  Future<Position> getLocation() async {
+class LocationService implements LocationServiceInterface {
+  @override
+  Future<LocationModel> getLocation() async {
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
 
       if (!serviceEnabled) {
-        await Geolocator.openAppSettings();
-        throw DisabledLocationException(
-          message: 'Location services are disabled.',
-        );
+        throw DisabledLocationException(message: 'Turn on location.');
       }
 
       LocationPermission permission = await Geolocator.checkPermission();
@@ -40,12 +40,16 @@ class LocationService {
         ),
       );
 
-      return position;
+      return LocationModel(
+        latitude: position.latitude,
+        longitude: position.longitude,
+        accuracy: position.accuracy,
+      );
     } on AppExceptions {
       rethrow;
     } on TimeoutException catch (e, stackTrace) {
-      throw (
-        message: 'Location request timed out.',
+      throw TimeOutException(
+        message: 'No signal found.',
         orignalError: e,
         stackTrace: stackTrace,
       );

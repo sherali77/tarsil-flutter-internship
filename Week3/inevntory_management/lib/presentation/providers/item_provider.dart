@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:inevntory_management/core/errors/app_exceptions.dart';
 import 'package:inevntory_management/core/errors/error_mapper.dart';
 import 'package:inevntory_management/data/repositories/item_repo.dart';
 import 'package:inevntory_management/models/handover_model.dart';
 import 'package:inevntory_management/models/item.dart';
+import 'package:inevntory_management/models/location_model.dart';
 import 'package:inevntory_management/models/queue_model.dart';
 import 'package:uuid/uuid.dart';
 
@@ -149,7 +149,7 @@ class ItemProvider extends ChangeNotifier {
     }
   }
 
-  Future<Position?> getLocationUser() async {
+  Future<LocationModel?> getLocationUser() async {
     _isLocating = true;
     setLoading(true);
 
@@ -181,7 +181,7 @@ class ItemProvider extends ChangeNotifier {
   Future<bool> addHandover({
     required String itemLocalId,
     required String recipientName,
-    Position? position,
+    LocationModel? position,
     required String sigbase64,
   }) async {
     try {

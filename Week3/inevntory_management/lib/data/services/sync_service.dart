@@ -160,7 +160,7 @@ class SyncService {
     final item = await _databaseService.getItemById(handover.itemLocalId);
     final itemRemoteId = item?.remoteId;
     if (itemRemoteId == null || itemRemoteId.isEmpty) {
-      const msg = 'Item abhi server par sync nahi hua';
+      const msg = 'Item not synced yet';
       await _queueService.editQueue(
         id: op.id!,
         status: 'pending',

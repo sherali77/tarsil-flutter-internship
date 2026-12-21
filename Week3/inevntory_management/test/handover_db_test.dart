@@ -48,6 +48,40 @@ void main() {
     setUp(() => db = buildDb(inMemoryDatabasePath));
     tearDown(() => db.close());
 
+    test('refresh keeps items that have handovers', () async {
+  final oldItem = testItem().copyWith(
+    remoteId: 'remote-1',
+    syncStatus: 'synced',
+  );
+
+  await db.addItem(oldItem);
+  await db.addHandover(testHandover());
+
+  final newRemoteItem = Item(
+    localId: 'new-item',
+    remoteId: 'remote-2',
+    name: 'Keyboard',
+    price: 500,
+    sku: 'KEY-01',
+    stock: 10,
+    syncStatus: 'synced',
+  );
+
+  await db.applyRemoteItems([newRemoteItem], []);
+
+  final items = await db.getAllItems();
+
+  expect(items.length, 2);
+  expect(
+    items.any((item) => item.localId == 'item-1'),
+    isTrue,
+  );
+  expect(
+    items.any((item) => item.remoteId == 'remote-2'),
+    isTrue,
+  );
+});
+
     test('saved handover is read back with the same fields', () async {
       await db.addItem(testItem());
       await db.addHandover(testHandover());

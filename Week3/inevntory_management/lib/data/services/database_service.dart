@@ -562,12 +562,24 @@ class DatabaseService {
           }
         }
         final localItems = await getAllItems(executor: txn);
+
         for (final localItem in localItems) {
           final remoteId = localItem.remoteId;
+
           if (localItem.syncStatus == 'synced' &&
               remoteId != null &&
               remoteId.isNotEmpty &&
               !remoteIds.contains(remoteId)) {
+            final handovers = await txn.query(
+              'handover',
+              columns: ['id'],
+              where: 'itemLocalId = ?',
+              whereArgs: [localItem.localId],
+              limit: 1,
+            );
+            if (handovers.isNotEmpty) {
+              continue;
+            }
             await deleteItem(localItem.localId, executor: txn);
           }
         }
