@@ -157,6 +157,17 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
               padding: EdgeInsets.only(top: 8),
               child: Text('Location is optional. You can continue without it.'),
             ),
+          if (context.watch<ItemProvider>().needsLocationSettings)
+            TextButton(
+              onPressed: () =>
+                  context.read<ItemProvider>().openLocationSettings(),
+              child: const Text('Open location settings'),
+            ),
+          if (context.watch<ItemProvider>().needsAppSettings)
+            TextButton(
+              onPressed: () => context.read<ItemProvider>().openAppSettings(),
+              child: const Text('Open app settings'),
+            ),
 
           const SizedBox(height: 16),
           SignaturePad(controller: _pad),

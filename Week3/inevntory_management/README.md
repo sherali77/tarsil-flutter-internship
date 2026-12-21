@@ -1,321 +1,423 @@
-# Inventory Management App
+# Inventory Management App (Week 3 + Week 4: Handover Records)
 
-A Flutter-based Inventory Management application that allows users to manage inventory items using local SQLite storage and synchronize data with a remote REST API.
+A Flutter inventory app that works **offline first**. Items and handover records are saved in SQLite first and sent to a mock REST API (MockAPI.io) later through a persistent sync queue.
 
-The application follows a layered architecture using **Service → Repository → Provider → UI** and implements an offline-first approach to ensure that users can manage inventory even without an internet connection.
+Week 3 gave the app items, a local database, a sync queue and MockAPI sync.
+Week 4 adds **Handover Records**: when an item is handed to someone, the app records the recipient, the **location**, a hand-drawn **signature** and shows the handovers on a **map**. Handovers sync through the same queue.
+
+---
+
+## Contents
+
+1. [Features](#features)
+2. [Free tools used](#free-tools-used)
+3. [Setup](#setup)
+4. [Architecture](#architecture)
+5. [Database schema and migration](#database-schema-and-migration)
+6. [Location and permissions](#location-and-permissions)
+7. [Signature design](#signature-design)
+8. [Map](#map)
+9. [Sync design](#sync-design)
+10. [MockAPI configuration and measured behaviour](#mockapi-configuration-and-measured-behaviour)
+11. [Tests](#tests)
+12. [Manual test matrix](#manual-test-matrix)
+13. [Known limits](#known-limits)
+14. [Project structure](#project-structure)
+
+---
 
 ## Features
 
-- **Inventory Management**
-  - Add new inventory items.
-  - View inventory items.
-  - Update existing items.
-  - Delete inventory items.
+**Items (Week 3)**
+- Add, edit, delete and view items; everything works without internet.
+- Persistent `sync_queue` for create / update / delete, processed in FIFO order.
+- Manual **Sync Now** and pull-to-refresh from MockAPI that never overwrites unsynced local changes.
+- Central error handling: raw exceptions are mapped to short user messages.
 
-- **Local Database**
-  - SQLite database using `sqflite`.
-  - Store inventory data locally.
-  - Perform CRUD operations without an internet connection.
+**Handover records (Week 4)**
+- Record a handover for an item: recipient name, optional location, drawn signature.
+- Signature is drawn with our own `CustomPainter` (no signature package), encoded to PNG, stored as a **base64 text** column and shown again from that text.
+- Location is captured once, only when the user taps **Use my location**. It is optional: a handover can be saved without it.
+- The item detail screen shows the latest handover with its sync status, failure reason and a **Retry** button.
+- A map screen shows handovers that have a location.
+- Handovers are saved offline, survive an app restart and sync after their item.
 
-- **Offline-First Synchronization**
-  - Load local SQLite data first on app launch (works without internet).
-  - Save local changes first before syncing with the server.
-  - Maintain a persistent synchronization queue (`sync_queue` table).
-  - Support Create, Update, and Delete operations.
-  - Manually push pending changes using the **Sync Now** button.
-  - Pull and merge latest products from MockAPI (`refreshFromRemote`) without overwriting unsynced local changes.
-  - Keep operations as `pending` when offline/timed out, and mark `failed` only on technical errors for retry.
+---
 
-- **API Integration**
-  - Integrate with MockAPI.io.
-  - Perform REST API requests.
-  - Handle API responses and errors.
+## Free tools used
 
-- **State Management**
-  - Manage application state using Provider.
-  - Update the UI when inventory data changes.
+Everything is free and needs no API key or billing account.
 
-- **Error Handling**
-  - Custom application exceptions.
-  - Centralized error handling.
-  - Handle network, timeout, database, and server errors.
-
-## Tech Stack
-
-| Technology | Purpose |
+| Tool | Used for |
 |---|---|
-| Flutter | Cross-platform application development |
-| Dart | Programming language |
-| SQLite / sqflite | Local database |
-| Provider | State management |
-| MockAPI.io | Remote REST API |
-| HTTP | API communication |
-| UUID | Generate unique local IDs |
+| Flutter / Dart | App |
+| `sqflite` | Local SQLite database |
+| `sqflite_common_ffi` (dev) | In-memory SQLite for tests |
+| `provider` | State management |
+| `http` (+ `http/testing.dart` `MockClient`) | API calls and fake API in tests |
+| `uuid` | Client generated ids (`localId`, handover `id`) |
+| `geolocator` | One-time location and permission states |
+| `flutter_map` + `latlong2` | Map widget |
+| OpenStreetMap tiles | Free tile source (attribution shown on the map) |
+| MockAPI.io (free plan) | Fake REST backend |
 
-## Architecture
+Not used on purpose: Google Maps (needs a key and billing), any signature package, `path_provider` / files for signatures.
 
-The project follows a layered architecture to separate responsibilities and keep the code organized.
+---
 
-```text
-UI
- |
- v
-Provider
- |
- v
-Repository
- |
- +----------------------+
- |                      |
- v                      v
-Database Service     API Service
- |                      |
- v                      v
-SQLite Database       MockAPI
- |
- v
-Sync Queue Service
-```
+## Setup
 
-### Layer Responsibilities
-
-**1. UI Layer**
-- Displays inventory items.
-- Provides forms for adding and editing items.
-- Allows users to trigger synchronization.
-
-**2. Provider Layer**
-- Manages application state.
-- Communicates with the repository.
-- Notifies the UI when data changes.
-
-**3. Repository Layer**
-- Acts as a bridge between the Provider and data services.
-- Handles local data operations.
-- Adds synchronization operations to the queue.
-
-**4. Service Layer**
-- `DatabaseService`: Handles SQLite database operations.
-- `ApiService`: Handles remote API requests.
-- `SyncQueueService`: Manages queued synchronization operations.
-- `SyncService`: Processes queued operations and synchronizes local data with the remote server.
-
-## Offline-First Synchronization
-
-The application uses a local-first synchronization strategy.
-
-Instead of depending on an internet connection for every operation, changes are first stored in the local SQLite database and then synchronized with the remote API.
-
-### How Synchronization Works
-
-1. A user performs an inventory operation (Add, Edit, or Delete).
-2. The change is saved in the local SQLite database inside a transaction.
-3. A corresponding operation is added to the `sync_queue` table.
-4. When the internet is available, pressing **Sync Now** runs `SyncService.syncPendingItems()`, which processes queued operations in FIFO order (`createdAt ASC, id ASC`).
-5. On a successful API response, the queue operation is marked `done` and the local item's `syncStatus` becomes `synced` (if no more operations remain for that item).
-6. If the device is offline or times out, the status stays `pending`; if a technical/API error occurs, it becomes `failed` and can be retried later.
-7. Pulling down to refresh (or tapping the **Refresh from server** icon) runs `refreshFromRemote()`: it pushes pending changes first, fetches items from MockAPI (`GET /items`), inserts new remote items, updates already-`synced` local items, and skips any local `pending`, `failed`, or pending-delete items.
-
-### Database Schema & Migration
-
-The SQLite database (`inventory.db`, current version `3`) contains two tables:
-
-#### 1. `inventory`
-| Column | Type | Purpose |
-|---|---|---|
-| `localId` | `TEXT PRIMARY KEY` | Client-generated UUID (`uuid` package) |
-| `remoteId` | `TEXT` (nullable) | ID assigned by MockAPI after `POST` |
-| `name` | `TEXT NOT NULL` | Product name |
-| `price` | `INT NOT NULL` | Numeric price (`> 0`) |
-| `sku` | `TEXT NOT NULL` | Product SKU code |
-| `stock` | `INT NOT NULL` | Quantity (`>= 0`) |
-| `updatedAt` | `TEXT NOT NULL` | ISO-8601 timestamp of last local change |
-| `syncStatus` | `TEXT NOT NULL` | `pending`, `synced`, or `failed` |
-
-#### 2. `sync_queue`
-| Column | Type | Purpose |
-|---|---|---|
-| `id` | `INTEGER PRIMARY KEY AUTOINCREMENT` | Queue row ID |
-| `localId` | `TEXT NOT NULL` | Links operation to local item |
-| `remoteId` | `TEXT` (nullable) | Remote MockAPI ID if known |
-| `operation` | `TEXT NOT NULL` | `create`, `update`, or `delete` |
-| `payload` | `TEXT` (nullable) | JSON snapshot of item data |
-| `status` | `TEXT NOT NULL` | `pending`, `failed`, or `done` |
-| `createdAt` | `TEXT NOT NULL` | ISO-8601 timestamp for FIFO ordering |
-| `lastError` | `TEXT` (nullable) | Last error message when failed |
-
-#### Schema Migration (`onUpgrade`)
-- **Version 1 → 2:** Rebuilt the `inventory` table to replace integer `id` with `localId` (`TEXT PRIMARY KEY`), added `remoteId` and `syncStatus`, copied existing rows (`'legacy-' || id`), and dropped the old table.
-- **Version 2 → 3:** Added the `sync_queue` table for persistent offline operations.
-
-### Supported Queue Operations
-
-| Operation | Description |
-|---|---|
-| `create` | Creates a new item on the remote server. |
-| `update` | Updates an existing remote item. |
-| `delete` | Deletes an item from the remote server. |
-
-### Synchronization Status
-
-| Status | Meaning |
-|---|---|
-| `pending` | Operation is waiting to be synchronized. |
-| `synced` | Local item is successfully synchronized. |
-| `failed` | Synchronization encountered an error. |
-| `done` | Queue operation has been completed. |
-
-## ID Management
-
-The application uses separate identifiers for local inventory records and remote server records.
-
-- **localId:** A UUID generated locally to uniquely identify an inventory item.
-- **remoteId:** The ID generated by the remote API after an item is created.
-- **Queue ID:** Identifies an individual operation in the synchronization queue.
-
-This separation allows inventory items to be created and managed locally before they are uploaded to the server.
-
-## Project Structure
-
-```text
-lib/
-│
-├── core/
-│   └── errors/
-│       ├── app_exceptions.dart
-│       ├── faliure.dart
-│       └── error_mapper.dart
-│
-├── data/
-│   ├── repositories/
-│   │   └── item_repo.dart
-│   │
-│   └── services/
-│       ├── api_service.dart
-│       ├── database_service.dart
-│       ├── http_client.dart
-│       ├── sync_queue_service.dart
-│       └── sync_service.dart
-│
-├── models/
-│   ├── item.dart
-│   └── queue_model.dart
-│
-├── presentation/
-│   ├── providers/
-│   │   └── item_provider.dart
-│   ├── screens/
-│   │   ├── create_item.dart
-│   │   ├── detail_Item.dart
-│   │   └── home_page.dart
-│   ├── utils/
-│   │   ├── date_format.dart
-│   │   └── item_validator.dart
-│   └── widgets/
-│       ├── delete_dialog.dart
-│       ├── empty_state.dart
-│       └── item_card.dart
-│
-└── main.dart
-```
-
-## Getting Started
-
-### Prerequisites
-
-- Flutter SDK
-- Dart SDK
-- Android Studio or VS Code
-- An emulator or physical device
-
-### Installation
-
-**1. Clone the repository**
+Requirements: Flutter SDK (Dart `^3.13.5`, see `pubspec.yaml`), Android Studio or VS Code, and an emulator or phone.
 
 ```bash
 git clone <YOUR_GITHUB_REPOSITORY_URL>
-```
-
-**2. Navigate to the project directory**
-
-```bash
 cd Week3/inevntory_management
-```
-
-**3. Install dependencies**
-
-```bash
 flutter pub get
-```
-
-**4. Run the application**
-
-```bash
 flutter run
 ```
 
-## API Configuration
+### MockAPI project
 
-The application uses MockAPI.io as its remote backend.
+Create a free project on MockAPI.io with **two resources**:
 
-Base URL configured inside `ApiService`:
+| Resource | Fields |
+|---|---|
+| `items` | `clientId`, `name`, `sku`, `price`, `stock`, `updatedAt` |
+| `handovers` | `clientId`, `itemRemoteId`, `recipientName`, `latitude`, `longitude`, `accuracyMeters`, `signatureBase64`, `createdAt` |
 
-```text
-https://6b07e4b058419b87a438c5a0.mockapi.io/api/Item
+Field names are case sensitive. A wrong spelling creates a second, duplicate field because MockAPI adds any key it receives.
+
+Put your project URL in `lib/main.dart`:
+
+```dart
+const apiBaseUrl = 'https://<your-project-id>.mockapi.io/api/Item';
 ```
 
-Resource endpoints used:
-- `GET /items` — Fetch all remote products
-- `POST /items` — Create a new product
-- `PATCH /items/:remoteId` — Update an existing product
-- `DELETE /items/:remoteId` — Delete a product
+`ApiService` appends `/items` and `/handovers` to this base URL.
 
-*Note:* The MockAPI resource returns its generated ID in `localId` (for example `"16"`), so `Item.fromApimap` checks `(map['id'] ?? map['localId'])` to store the correct `remoteId`.
+### Platform permissions
 
-## Testing & Verification
+- **Android** (`AndroidManifest.xml`): `INTERNET`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`.
+- **iOS** (`Info.plist`): `NSLocationWhenInUseUsageDescription` with a short reason text.
 
-### Automated Checks
-Run the unit tests and static analyzer locally:
+### Testing the location on an emulator
+
+Use the emulator's **Extended controls > Location** (Android) or **Features > Location** (iOS simulator) to set a position. To test the other states, deny the permission or switch location services off in the device settings.
+
+---
+
+## Architecture
+
+```text
+Screen / Widget
+      |
+Provider            (state, user messages)
+      |
+Repository          (one entry point for the UI, maps errors)
+      |
+ +----+---------------+-------------------+----------------+
+ |                    |                   |                |
+DatabaseService   ApiService    SyncQueueService   LocationService
+ |                    |                                    |
+SQLite             MockAPI                          geolocator plugin
+```
+
+- `SyncService` reads the queue and calls `DatabaseService`, `SyncQueueService` and `ApiService`.
+- `LocationService` implements `LocationServiceInterface`, so tests can pass a fake. The repository receives it through its constructor (`main.dart` wires the real one).
+- Screens contain no SQL, plugin, HTTP or JSON code.
+- Errors travel as `AppExceptions` -> `ErrorMapper` -> short message in the provider.
+
+Layer rules: Screen -> Provider -> Repository -> Service. A screen never talks to a service directly.
+
+---
+
+## Database schema and migration
+
+Database file `inventory.db`, **current version 5**, three tables. Foreign keys are switched on with `PRAGMA foreign_keys = ON`.
+
+### `inventory`
+
+| Column | Type | Notes |
+|---|---|---|
+| `localId` | `TEXT PRIMARY KEY` | UUID made on the phone |
+| `remoteId` | `TEXT` | Id given by MockAPI after a successful create |
+| `name`, `sku` | `TEXT NOT NULL` | |
+| `price` | numeric `NOT NULL` | |
+| `stock` | `INT NOT NULL` | |
+| `updatedAt` | `TEXT NOT NULL` | ISO-8601 |
+| `syncStatus` | `TEXT NOT NULL` | `pending`, `syncing`, `synced`, `failed` |
+
+### `sync_queue`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `INTEGER PRIMARY KEY AUTOINCREMENT` | Order inside the queue |
+| `localId` | `TEXT NOT NULL` | Item id **or** handover id (see `entityType`) |
+| `remoteId` | `TEXT` | Used by delete operations |
+| `operation` | `TEXT NOT NULL` | `create`, `update`, `delete` |
+| `payload` | `TEXT` | JSON snapshot for items. **Empty for handovers** so the signature is not stored twice |
+| `status` | `TEXT NOT NULL` | `pending`, `syncing`, `failed` |
+| `createdAt` | `TEXT NOT NULL` | FIFO order |
+| `lastError` | `TEXT` | Last failure reason |
+| `entityType` | `TEXT NOT NULL DEFAULT 'item'` | **v5.** `item` or `handover` |
+
+### `handover` (v4, extended in v5)
+
+11 columns.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `TEXT PRIMARY KEY` | UUID; also sent to the server as `clientId` |
+| `itemLocalId` | `TEXT NOT NULL REFERENCES inventory(localId)` | Local foreign key |
+| `recepientName` | `TEXT NOT NULL` | (spelling kept from the first version) |
+| `signatureBase64` | `TEXT NOT NULL` | PNG as base64 |
+| `latitude`, `longitude` | `REAL` | `NULL` when no location was captured |
+| `acuracymeters` | `REAL` | Accuracy in metres (spelling kept) |
+| `syncStatus` | `TEXT NOT NULL DEFAULT 'pending'` | `pending`, `syncing`, `synced`, `failed` |
+| `createdAt` | `TEXT NOT NULL` | ISO-8601; latest handover = `ORDER BY createdAt DESC LIMIT 1` |
+| `remoteId` | `TEXT` | **v5.** MockAPI id after a confirmed sync |
+| `lastError` | `TEXT` | **v5.** Why the last sync failed |
+
+The server item id is **not** copied into the handover table. It is read from the item row (`inventory.remoteId`) at sync time, so it cannot go out of date.
+
+### Migrations (`onUpgrade`)
+
+| From | To | What changes |
+|---|---|---|
+| 1 | 2 | `inventory` rebuilt with `localId` (text key), `remoteId`, `syncStatus`; old rows copied as `legacy-<id>` |
+| 2 | 3 | `sync_queue` added |
+| 3 | 4 | `handover` table added |
+| 4 | 5 | `handover.remoteId`, `handover.lastError`, `sync_queue.entityType` (default `'item'`) |
+
+Old migrations are never edited. A new version adds a new `if (oldVersion < N)` block. The v5 columns are added by one helper that both a fresh install and an upgrade call, so both end up with the same handover and queue columns.
+
+Tests: `test/handover_db_test.dart` upgrades a real v3 database and `test/handover_sync_test.dart` upgrades a v4 database with data, checking the old rows survive and the new columns exist.
+
+### Relation between items and handovers
+
+| Rule | Where it is enforced |
+|---|---|
+| A handover needs an existing item | Local foreign key. Saving for a missing item is rejected and **nothing is queued** (handover row and queue row are written in one transaction, so both roll back) |
+| An item that has handovers cannot be deleted | Blocked in `deleteItemWithQueue` with a clear message |
+| A synced item missing on the server, but with handovers | `refreshFromRemote` **keeps** the local item instead of deleting it (otherwise the foreign key would abort the whole refresh) |
+| Handover is sent only after its item has a server id | Checked in `SyncService` at sync time |
+
+---
+
+## Location and permissions
+
+Location is requested **only when the user taps "Use my location"**, never at app start. One position is read (`getCurrentPosition`, high accuracy, 15 second limit). There is no live tracking.
+
+| State | What the app does |
+|---|---|
+| Granted | Position is read. The dialog shows "Location captured" with the accuracy. Latitude, longitude and accuracy are saved |
+| Denied | Message "Location Denied". The user can continue and the handover is saved **without** a location |
+| Denied permanently | Message "Location Denied Permanently". The handover can still be saved without a location |
+| Location services off | Message "Location Disabled". The handover can still be saved without a location |
+| No signal / timeout | `TimeOutException` with a readable message. The handover can still be saved |
+| Any other failure | Message "Unable to get location" |
+
+On the detail screen a handover without a location shows "No location recorded", and it is not drawn on the map.
+
+---
+
+## Signature design
+
+1. **Drawing.** `SignaturePad` uses a `CustomPainter` and pointer events. `SignaturePadController` holds the strokes (list of point lists) and calls `notifyListeners()` on every change; the painter repaints from the controller.
+2. **Empty check.** An empty pad is rejected with a message ("signature is required").
+3. **Encoding.** `encodeSignature` draws the strokes on a white 300 x 150 canvas with `PictureRecorder`, converts it to PNG bytes and then to a base64 string.
+4. **Size limit.** `maxSignatureLength = 100000` characters. A longer string is refused with "Signature is too large, please sign again smaller". Base64 is about 33 percent bigger than the PNG (4 characters for every 3 bytes).
+5. **Storage.** The string is stored in `handover.signatureBase64` in the same transaction as the rest of the handover (no files, no `path_provider`).
+6. **List queries.** `getAllHandovers` does not select the signature column, so lists stay light. The signature is only read for a single handover.
+7. **Decoding.** `SignatureView` decodes the text **once** (in `initState` and when the text changes), not on every rebuild. `decodeSignature` returns `null` for an empty or corrupt string, and the view then shows the placeholder "No signature". `Image.memory` also has an `errorBuilder` with the same placeholder.
+
+---
+
+## Map
+
+- Free OpenStreetMap tiles with the attribution layer visible.
+- A marker is shown for every handover that has a location; tapping a marker shows a short summary.
+- Offline: tiles do not load but the screen does not crash, and markers still show because they come from SQLite, not from the network. A tile error is written to the debug log.
+- The map opens centred on Lahore.
+
+---
+
+## Sync design
+
+### How a handover is saved
+
+1. The user presses Handover.
+2. In **one database transaction** the app writes the `handover` row and one `sync_queue` row (`entityType = 'handover'`, `operation = 'create'`, no payload). If either fails, neither is saved.
+3. The screen reads the saved handover back and shows `pending`.
+
+### How the queue is processed (`SyncService.syncPendingItems`)
+
+Operations are read in FIFO order (`createdAt ASC, id ASC`). The item is always queued before its handover, so the item goes first.
+
+For a **handover** operation:
+
+1. Load the handover row. If it no longer exists, drop the queue row.
+2. Read the item's server id from `inventory.remoteId`. If the item has no server id yet, keep the handover `pending` with the reason "Item not synced yet" and carry on with the next operation (not an error).
+3. Mark `syncing`.
+4. **Look up `clientId` on the server first** (`GET /handovers?clientId=...`). If the handover is already there (for example the answer to a previous `POST` was lost), reuse its id and do **not** create it again.
+5. Otherwise `POST /handovers` with: `clientId`, `itemRemoteId`, `recipientName`, `latitude`, `longitude`, `accuracyMeters`, `signatureBase64`, `createdAt`. Local-only fields (`syncStatus`, `lastError`, `itemLocalId`) are never sent.
+6. Only after the server confirms with an id, one transaction deletes the queue row and sets `remoteId`, `syncStatus = 'synced'` and clears `lastError`.
+
+### Statuses and failures
+
+| Situation | Handover status | Queue row | Loop |
+|---|---|---|---|
+| Waiting | `pending` | `pending` | |
+| Sending | `syncing` | `syncing` | |
+| Confirmed by the server | `synced` | deleted | |
+| No internet / timeout | `pending` | `pending` | **stops** (nothing else can reach the server either) |
+| Server or other error | `failed` with `lastError` | `failed` | continues with unrelated operations |
+| Item not on server yet | `pending` with reason | `pending` | continues |
+
+- A **failed** operation is picked up again on the next sync. The **Retry** button on the detail screen simply starts a sync.
+- One failing item does not block unrelated items: after a non-network failure the other operations for different records still run. What does block: a network error stops the whole run, because every later request would fail the same way.
+- `_isSyncing` stops two syncs from running at the same time.
+- Old handovers saved before the queue existed are put into the queue automatically (`requeueOrphanHandovers`) at the start of a sync.
+
+### Item deleted while a handover is pending
+
+Deleting an item that has handovers is **blocked locally**, so no orphan handover can be created by a local delete.
+
+---
+
+## MockAPI configuration and measured behaviour
+
+MockAPI is a mock, not a relational database. It does not enforce foreign keys, so the link between a handover and its item is only the plain field `itemRemoteId`.
+
+| Question | Result |
+|---|---|
+| Resources needed on the free plan | 2 (`items`, `handovers`) |
+| Filter with no match (`?clientId=none`) | **TO FILL: 404 or empty list.** The app treats both as "not found" |
+| `POST` a handover whose `itemRemoteId` does not exist | **TO FILL** (the app already refuses to send one: it waits until the item has a server id) |
+| Delete an item that still has handovers | **TO FILL** (expected: MockAPI allows it and the handovers stay) |
+| Largest signature string accepted | **TO FILL: ___ characters** (app limit is 100000) |
+| Signature loaded back from MockAPI | **TO FILL** (the app currently reads signatures only from its own database) |
+
+> Fill the **TO FILL** rows with what you really observed. Do not guess.
+
+What a real backend would add: enforced foreign keys, unique `clientId` (idempotency), validated payload size, transactions and proper delete rules.
+
+---
+
+## Tests
+
+All tests use fakes. **Nothing talks to the real MockAPI**: `ApiService` gets an `HttpClient` that wraps a `MockClient`, and the database is in memory (`sqflite_common_ffi`).
 
 ```bash
+dart format .
 flutter analyze
 flutter test
 ```
 
-### Manual Test Matrix
+| File | What it covers |
+|---|---|
+| `test/widget_test.dart` | Item model, queue model, error mapper, validators |
+| `test/handover_db_test.dart` | Save and read a handover, save without a location, missing item rejected, migration v3 -> v5 |
+| `test/handover_sync_test.dart` | Migration v4 -> v5 with data, `addHandoverWithQueue` (saved together, rolled back together), `ApiService` handover calls, and 5 sync cases: success (clean body, `synced`), offline (stays `pending`), item not synced yet (no HTTP call), server error (`failed` with reason), already on the server (no duplicate `POST`) |
+| `test/signature_test.dart` | Empty and corrupt strings give `null`, valid base64 round trip, `SignatureView` placeholder for empty and corrupt text |
 
-| Scenario | Action | Expected Result | Status |
-|---|---|---|---|
-| Fresh install | Launch app with no local products | Clear empty state; no crash | [ ] Pass |
-| Local CRUD | Add, edit, and delete a product | List updates and persists after restart | [ ] Pass |
-| API refresh success | Refresh while online | Remote data saved locally and displayed | [ ] Pass |
-| API refresh failure | Refresh with internet disabled | Cached products stay visible; SnackBar error shown | [ ] Pass |
-| Offline write | Add/edit/delete while offline | Local operation succeeds; status stays `pending` | [ ] Pass |
-| App restart | Close app with pending work and reopen | Products and `pending` status remain available | [ ] Pass |
-| Sync success | Reconnect and press Sync Now | Queued operations sync and become `synced` | [ ] Pass |
-| Sync failure/retry | Trigger a server/404 failure, then retry | Status becomes `failed` and remains recoverable | [ ] Pass |
-| Validation | Submit empty name, price `<= 0`, or stock `< 0` | Invalid input rejected with form validation message | [ ] Pass |
-
-## Known Limitations (Idempotency & Prototype Scope)
-
-- **Duplicate `POST` Risk on Mid-Sync Crash:** If the app sends a `POST` request that succeeds on MockAPI, but the app closes or loses connection before saving the returned `remoteId` and marking the queue item `done`, retrying that `POST` will create a duplicate item on MockAPI. On the client side, the app generates a stable `localId` (UUID) and marks queue items `done` only after an HTTP `2xx` response, but full duplicate prevention requires **server-side idempotency key support**, which MockAPI does not provide.
-- **No Server-Side Conflict Resolution:** Updates use a simple last-sync-wins approach on the client, and `refreshFromRemote()` protects local `pending`/`failed` rows from being overwritten.
-- **Manual Sync Only:** Background sync (`WorkManager`) is intentionally out of scope for this prototype.
-
-## Future Improvements
-
-- Automatic background synchronization.
-- Better retry strategies.
-- Duplicate request protection.
-- Improved synchronization conflict handling.
-- More comprehensive unit and integration tests.
-
-## Author
-
-**Sher Ali**
-
-Bachelor's Degree in Computer Science
+Not yet covered by automatic tests: permission denied with a fake location service, an end-to-end signature encode then decode, and retry after failure then success. See [Known limits](#known-limits).
 
 ---
 
-*Built with Flutter and Dart.*
+## Manual test matrix
+
+Tick a row only after you really ran it, and keep screenshots or notes as evidence.
+
+| Scenario | Action | Expected result | Status |
+|---|---|---|---|
+| Upgrade | Install an older build with data, then this build | Old items remain; new table exists; nothing fails | [ ] |
+| Permission granted | Record a handover with a location | Location is saved and shown on the map | [ ] |
+| Permission denied | Deny permission, then continue | Clear message; the handover saves without a location | [ ] |
+| Location services off | Turn them off | Clear message and the handover can continue | [ ] |
+| Empty signature | Press Handover with a blank pad | Rejected with a message | [ ] |
+| Offline handover | Record one in airplane mode | Saved as `pending` and visible after restart | [ ] |
+| Map offline | Open the map with no network | Markers and list work; no crash | [ ] |
+| Sync success | Reconnect and sync | Handover and signature reach MockAPI; status `synced` | [ ] |
+| Signature from the server | Load a handover whose signature came from MockAPI | Image shows from the string | [ ] (not supported yet) |
+| Sync failure and retry | Cause a failed upload, then retry | Failure reason visible; retry works; no false success | [ ] |
+| Lost response | Lose the response after a create | No duplicate (clientId lookup) | [ ] |
+| Delete | Delete an item with a handover | Blocked with a clear message; nothing deleted | [ ] |
+| Missing parent locally | Save a handover for a missing item | Rejected; nothing queued | [ ] (covered by a test) |
+| Parent deleted while handover pending | Try to delete the item, then sync | Delete blocked; handover still syncs | [ ] |
+| Missing parent on the server | Send a handover for an item the server lacks | Result recorded above | [ ] |
+| Corrupt signature | Put invalid text in the stored string | Placeholder shown, no crash | [ ] (covered by a test) |
+| Signature too large | Make the limit small and sign | "Signature is too large" message, nothing saved | [ ] |
+
+---
+
+## Known limits
+
+Honest list of what is **not** done or not guaranteed.
+
+**Sync and server**
+- **Lost response on item create:** items have no `clientId` lookup before a retried create, so a lost response can still create a duplicate item on MockAPI. Handovers are protected by the `clientId` lookup. MockAPI has no idempotency keys and no unique constraint.
+- MockAPI does not enforce relations, so a handover for a missing item is only prevented by the app, not by the server.
+- Signatures are never read back from MockAPI; the app always displays the copy in its own database.
+- Last-sync-wins for updates; no conflict resolution. Sync is manual (**Sync Now**), no background sync.
+
+**Database and migration**
+- Upgrading from version 1 can fail if old data has duplicate SKUs, because the rebuilt table has `UNIQUE` on `sku` and the copy does not remove duplicates.
+- Rows upgraded from version 1 are marked `pending` but have no queue entry, so they do not sync until edited.
+- A fresh database and an upgraded one differ slightly (`price` type and the `UNIQUE` on `sku`).
+- Column names `recepientName` and `acuracymeters` (and the file `faliure.dart`) are misspelled; renaming needs another migration, so they were kept.
+
+**Location**
+- When permission is permanently denied, or location services are off, the app shows a message but has **no button that opens the system settings**.
+- Coordinates are not range checked before saving.
+
+**UI**
+- Only the **latest** handover of an item is shown, so an older failed handover has no visible status.
+- The map always opens on Lahore, and offline tiles show no on-screen message.
+- A refused delete still closes the detail screen.
+- Signing on a very small screen with the keyboard open may scroll the dialog; test on a phone.
+
+**Tests**
+- No automatic test yet for permission denied (fake location service), end-to-end encode then decode of a real signature, or retry after failure.
+
+---
+
+## Project structure
+
+```text
+lib/
+├── core/errors/
+│   ├── app_exceptions.dart
+│   ├── error_mapper.dart
+│   └── faliure.dart
+├── data/
+│   ├── repositories/item_repo.dart
+│   └── services/
+│       ├── api_service.dart
+│       ├── database_service.dart
+│       ├── http_client.dart
+│       ├── location_service_interface.dart
+│       ├── location_services.dart
+│       ├── sync_queue_service.dart
+│       └── sync_service.dart
+├── models/
+│   ├── handover_model.dart
+│   ├── item.dart
+│   ├── location_model.dart
+│   └── queue_model.dart
+├── presentation/
+│   ├── providers/item_provider.dart
+│   ├── screens/ (home_page, create_item, detail_Item, map_view, pendings_items)
+│   ├── utils/ (date_format, item_validator, signature_codec)
+│   └── widgets/ (handover_dialog, signature_pad, signature_view, delete_dialog, item_card, empty_state, location_dialog)
+└── main.dart
+test/
+├── widget_test.dart
+├── handover_db_test.dart
+├── handover_sync_test.dart
+└── signature_test.dart
+```
+
+## Author
+
+**Sher Ali** (Tarsil Flutter internship)

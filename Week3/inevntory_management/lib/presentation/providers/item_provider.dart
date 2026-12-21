@@ -22,6 +22,10 @@ class ItemProvider extends ChangeNotifier {
   String? get locationMessage => _locationMessage;
   bool _isLocating = false;
   bool get isLocating => _isLocating;
+  bool _needsLocationSettings = false;
+bool _needsAppSettings = false;
+bool get needsLocationSettings => _needsLocationSettings;
+bool get needsAppSettings => _needsAppSettings;
   List<Item> get items => List.unmodifiable(_itemList);
   List<SyncQueueModel> get failedDeletes =>
       _failedOps.where((op) => op.operation == 'delete').toList();
@@ -151,6 +155,8 @@ class ItemProvider extends ChangeNotifier {
 
   Future<LocationModel?> getLocationUser() async {
     _isLocating = true;
+    _needsLocationSettings = false;
+    _needsAppSettings = false;
     setLoading(true);
 
     try {
@@ -164,10 +170,12 @@ class ItemProvider extends ChangeNotifier {
 
       if (e is DisabledLocationException) {
         _locationMessage = 'Location Disabled';
+        _needsLocationSettings = true;
       } else if (e is PermissionDeniedexception) {
         _locationMessage = 'Location Denied';
       } else if (e is PermissionForeverDeniedException) {
         _locationMessage = 'Location Denied Permanently';
+        _needsAppSettings = true;
       } else {
         _locationMessage = 'Unable to get location';
       }
@@ -176,6 +184,14 @@ class ItemProvider extends ChangeNotifier {
       setLoading(false);
       _isLocating = false;
     }
+  }
+
+  Future<void> openAppSettings() async {
+    await itemrepo.openAppSettings();
+  }
+
+  Future<void> openLocationSettings() async {
+    await itemrepo.openLocationSettings();
   }
 
   Future<bool> addHandover({

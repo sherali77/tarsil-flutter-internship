@@ -57,4 +57,8 @@ class LocationService implements LocationServiceInterface {
       throw UnknownException(message: 'Unable to get current location.');
     }
   }
+  @override
+  Future<bool> openAppSettings() => Geolocator.openAppSettings();
+  @override
+  Future<bool> openLocationSettings() => Geolocator.openLocationSettings();
 }

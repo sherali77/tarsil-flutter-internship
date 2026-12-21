@@ -8,6 +8,7 @@ import 'package:inevntory_management/models/item.dart';
 import 'package:inevntory_management/models/location_model.dart';
 import 'package:inevntory_management/models/queue_model.dart';
 import 'package:inevntory_management/data/services/location_service_interface.dart';
+
 class ItemRepo {
   final SyncQueueService _queueService;
   final ApiService _apiService;
@@ -211,4 +212,8 @@ class ItemRepo {
       );
     }
   }
+
+  Future<bool> openAppSettings() => _locationService.openAppSettings();
+  Future<bool> openLocationSettings() =>
+      _locationService.openLocationSettings();
 }
