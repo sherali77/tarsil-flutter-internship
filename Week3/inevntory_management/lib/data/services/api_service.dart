@@ -73,4 +73,49 @@ class ApiService {
   Future<void> deleteItem(String remoteId) async {
    await _client.delete('$baseUrl/items/$remoteId');
   }
+
+  // Server par nayi handover banata hai. Server ki id wapas deta hai.
+Future<String> createHandover(Map<String, dynamic> body) async {
+  final response = await _client.post('$baseUrl/handovers', body);
+
+  final dynamic data;
+  try {
+    data = jsonDecode(response.body);
+  } on FormatException catch (e, st) {
+    throw ParsingException(
+      message: 'Invalid server response',
+      orignalError: e,
+      stackTrace: st,
+    );
+  }
+  final id = (data is Map<String, dynamic>) ? data['id']?.toString() : null;
+  if (id == null || id.isEmpty) {
+    throw ParsingException(message: 'Server did not return an id');
+  }
+  return id;
+}
+
+Future<String?> findHandoverByClientId(String clientId) async {
+  try {
+    final response = await _client.get(
+      '$baseUrl/handovers?clientId=${Uri.encodeQueryComponent(clientId)}',
+    );
+    final dynamic data = jsonDecode(response.body);
+    if (data is! List) return null;
+    for (final raw in data) {
+      if (raw is Map<String, dynamic> && raw['clientId']?.toString() == clientId) {
+        return raw['id']?.toString();
+      }
+    }
+    return null;
+  } on NotFoundException {
+    return null;
+  } on FormatException catch (e, st) {
+    throw ParsingException(
+      message: 'Invalid server response',
+      orignalError: e,
+      stackTrace: st,
+    );
+  }
+}
 }

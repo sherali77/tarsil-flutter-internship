@@ -46,7 +46,7 @@ class DatabaseService {
         : join(await getDatabasesPath(), filepath);
     return openDatabase(
       path,
-      version: 4,
+      version: 5,
       onCreate: _createDb,
       onUpgrade: _upgradedb,
       onConfigure: (db) async {
@@ -70,6 +70,7 @@ class DatabaseService {
   ''');
     await _createSyncQueueTable(db);
     await _createHandoverTable(db);
+    await _addV5Columns(db);
   }
 
   Future<void> _upgradedb(Database db, int oldVersion, int newVersion) async {
@@ -122,6 +123,9 @@ class DatabaseService {
     if (oldVersion < 4) {
       await _createHandoverTable(db);
     }
+    if (oldVersion < 5) {
+      await _addV5Columns(db);
+    }
   }
 
   Future<void> _createSyncQueueTable(Database db) async {
@@ -153,6 +157,14 @@ class DatabaseService {
       createdAt TEXT NOT NULL
     )
   ''');
+  }
+
+  Future<void> _addV5Columns(Database db) async {
+    await db.execute('ALTER TABLE handover ADD COLUMN remoteId TEXT');
+    await db.execute('ALTER TABLE handover ADD COLUMN lastError TEXT');
+    await db.execute(
+      "ALTER TABLE sync_queue ADD COLUMN entityType TEXT NOT NULL DEFAULT 'item'",
+    );
   }
 
   Future<List<Item>> getAllItems({DatabaseExecutor? executor}) async {
@@ -322,6 +334,31 @@ class DatabaseService {
     } on DatabaseException catch (e, st) {
       throw DataBaseException(
         message: 'failed to add item',
+        orignalError: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  Future<void> addHandoverWithQueue(HandOverModel handover) async {
+    try {
+      final db = await database;
+      await db.transaction((txn) async {
+        await addHandover(handover, executor: txn);
+        await _queueService.addtoQueue(
+          SyncQueueModel(
+            localId: handover.id,
+            operation: 'create',
+            entityType: 'handover',
+          ),
+          executor: txn,
+        );
+      });
+    } on AppExceptions {
+      rethrow;
+    } on DatabaseException catch (e, st) {
+      throw DataBaseException(
+        message: 'failed to save handover',
         orignalError: e,
         stackTrace: st,
       );
@@ -567,7 +604,21 @@ class DatabaseService {
   }) async {
     try {
       final db = executor ?? await database;
-      final List<Map<String, dynamic>> maps = await db.query('handover');
+      final maps = await db.query(
+        'handover',
+        columns: [
+          'id',
+          'itemLocalId',
+          'recepientName',
+          'syncStatus',
+          'latitude',
+          'longitude',
+          'acuracymeters',
+          'createdAt',
+          'remoteId',
+          'lastError',
+        ],
+      );
       return maps.map((e) => HandOverModel.fromHandOverMap(e)).toList();
     } on DatabaseException catch (e, stackTrace) {
       throw DataBaseException(
@@ -585,7 +636,7 @@ class DatabaseService {
         'handover',
         where: "itemLocalId=?",
         whereArgs: [itemLocalId],
-        orderBy: 'createdAt DESC',  
+        orderBy: 'createdAt DESC',
         limit: 1,
       );
       if (handitem.isNotEmpty) {
@@ -622,6 +673,55 @@ class DatabaseService {
         message: "failed to retrieve handover",
         orignalError: e,
         stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<void> setHandoverStatus(
+    String id,
+    String status, {
+    String? lastError,
+    DatabaseExecutor? executor,
+  }) async {
+    try {
+      final db = executor ?? await database;
+      await db.update(
+        'handover',
+        {'syncStatus': status, 'lastError': lastError},
+        where: 'id=?',
+        whereArgs: [id],
+      );
+    } on DatabaseException catch (e, st) {
+      throw DataBaseException(
+        message: 'failed to update handover status',
+        orignalError: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  Future<void> completeSyncedHandover(
+    SyncQueueModel op, {
+    required String remoteId,
+  }) async {
+    try {
+      final db = await database;
+      await db.transaction((txn) async {
+        await _queueService.deleteOp(op.id!, executor: txn);
+        await txn.update(
+          'handover',
+          {'remoteId': remoteId, 'syncStatus': 'synced', 'lastError': null},
+          where: 'id=?',
+          whereArgs: [op.localId],
+        );
+      });
+    } on AppExceptions {
+      rethrow;
+    } on DatabaseException catch (e, st) {
+      throw DataBaseException(
+        message: 'failed to complete handover sync',
+        orignalError: e,
+        stackTrace: st,
       );
     }
   }

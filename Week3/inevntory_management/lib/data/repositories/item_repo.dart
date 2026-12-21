@@ -157,7 +157,7 @@ class ItemRepo {
 
   Future<void> addToHandoverQueue(HandOverModel handover) async {
     try {
-      await _databaseService.addHandover(handover);
+      await _databaseService.addHandoverWithQueue(handover);
     } on AppExceptions {
       rethrow;
     } catch (e, stackTrace) {
@@ -190,7 +190,7 @@ class ItemRepo {
       rethrow;
     } catch (e, stacktrace) {
       throw UnexpectedExeption(
-        message: "Failed to get latest hanover",
+        message: "Failed to get latest handover",
         orignalError: e,
         stackTrace: stacktrace,
       );

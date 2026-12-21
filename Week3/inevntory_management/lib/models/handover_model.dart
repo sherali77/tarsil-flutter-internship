@@ -7,6 +7,8 @@ class HandOverModel {
   double? latitude;
   double? longitude;
   double? acuracymeters;
+  String? remoteId;
+  String? lastError;
   String syncStatus;
 
   HandOverModel({
@@ -17,6 +19,8 @@ class HandOverModel {
     this.syncStatus = "pending",
     required this.latitude,
     required this.longitude,
+    required this.remoteId,
+    required this.lastError,
     required this.acuracymeters,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
@@ -30,6 +34,8 @@ class HandOverModel {
     double? latitude,
     double? longitude,
     double? acuracymeters,
+    String? remoteId,
+    String? lastError,
     DateTime? createdAt,
   }) {
     return HandOverModel(
@@ -40,6 +46,8 @@ class HandOverModel {
       syncStatus: syncStatus ?? this.syncStatus,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
+      remoteId: remoteId ?? this.remoteId,
+      lastError: lastError ?? this.lastError,
       acuracymeters: acuracymeters ?? this.acuracymeters,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -53,6 +61,8 @@ class HandOverModel {
     'syncStatus': syncStatus,
     'latitude': latitude,
     'longitude': longitude,
+    'remoteId': remoteId,
+    'lastError': lastError,
     'acuracymeters': acuracymeters,
     'createdAt': createdAt.toIso8601String(),
   };
@@ -65,8 +75,21 @@ class HandOverModel {
       syncStatus: map['syncStatus']?.toString() ?? 'pending',
       latitude: (map['latitude'] as num?)?.toDouble(),
       longitude: (map['longitude'] as num?)?.toDouble(),
+      remoteId: (map['remoteId']?.toString()) ?? '',
+      lastError: (map['lastError']?.toString()) ?? '',
       acuracymeters: (map['acuracymeters'] as num?)?.toDouble(),
       createdAt: DateTime.parse(map['createdAt'].toString()),
     );
   }
+
+  Map<String, dynamic> toApimap({required String itemRemoteId}) => {
+    'clientId': id,
+    'itemRemoteId': itemRemoteId,
+    'recipientName': recepientName,
+    'latitude': latitude,
+    'longitude': longitude,
+    'accuracyMeters': acuracymeters,
+    'signatureBase64': signatureBase64,
+    'createdAt': createdAt.toIso8601String(),
+  };
 }

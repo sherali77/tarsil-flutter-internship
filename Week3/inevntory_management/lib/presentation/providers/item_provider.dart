@@ -32,6 +32,7 @@ class ItemProvider extends ChangeNotifier {
   List<HandOverModel> get handoverList => List.unmodifiable(_handoverList);
   HandOverModel? _latestHandover;
   HandOverModel? get latesthandover => _latestHandover;
+  String? _openItemId;
 
   void setLoading(bool value) {
     _isloading = value;
@@ -79,6 +80,7 @@ class ItemProvider extends ChangeNotifier {
   }
 
   Future<void> loadLatesthandover(String itemLocalId) async {
+    _openItemId = itemLocalId;
     setLoading(true);
     _latestHandover = null;
     try {
@@ -191,6 +193,8 @@ class ItemProvider extends ChangeNotifier {
         latitude: position?.latitude,
         longitude: position?.longitude,
         acuracymeters: position?.accuracy,
+        remoteId: '',
+        lastError: '',
       );
       await itemrepo.addToHandoverQueue(handover);
       _errormsg = null;
@@ -233,6 +237,10 @@ class ItemProvider extends ChangeNotifier {
         await getItems();
       } catch (e) {
         _errormsg ??= ErrorMapper.map(e).message;
+      }
+      final openId = _openItemId;
+      if (openId != null) {
+        await loadLatesthandover(openId);
       }
       _isSyncing = false;
       setLoading(false);

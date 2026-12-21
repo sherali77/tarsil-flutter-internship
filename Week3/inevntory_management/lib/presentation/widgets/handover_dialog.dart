@@ -51,7 +51,7 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
     final name = _nameController.text.trim();
 
     if (name.isEmpty) {
-      setState(() => _nameError = 'Recipient name is required');
+      setState(() => _nameError = 'Receipient name is required');
       return;
     }
     if (_pad.isempty) {

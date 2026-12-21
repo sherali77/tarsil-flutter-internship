@@ -6,6 +6,7 @@ import 'package:inevntory_management/data/services/api_service.dart';
 import 'package:inevntory_management/data/services/database_service.dart';
 import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/models/item.dart';
+import 'package:inevntory_management/models/queue_model.dart';
 
 class SyncService {
   final SyncQueueService _queueService;
@@ -30,6 +31,29 @@ class SyncService {
       final failedLocalIds = <String>{};
       for (final op in pendingOps) {
         if (failedLocalIds.contains(op.localId)) continue;
+        if (op.entityType == 'handover') {
+          try {
+            await _syncHandover(op);
+          } catch (e) {
+            firstError ??= e;
+            final isOffline = e is NetworkException || e is TimeOutException;
+            final status = isOffline ? 'pending' : 'failed';
+            final msg = isOffline ? null : e.toString();
+            await _queueService.editQueue(
+              id: op.id!,
+              status: status,
+              lastError: msg,
+            );
+            await _databaseService.setHandoverStatus(
+              op.localId,
+              status,
+              lastError: msg,
+            );
+            if (isOffline) break; 
+          }
+          continue;
+        }
+
         try {
           await _queueService.editQueue(id: op.id!, status: 'syncing');
 
@@ -125,5 +149,36 @@ class SyncService {
     } finally {
       _isSyncing = false;
     }
+  }
+
+  Future<void> _syncHandover(SyncQueueModel op) async {
+    final handover = await _databaseService.getHandoverById(op.localId);
+    if (handover == null) {
+      await _queueService.deleteOp(op.id!);
+      return;
+    }
+    final item = await _databaseService.getItemById(handover.itemLocalId);
+    final itemRemoteId = item?.remoteId;
+    if (itemRemoteId == null || itemRemoteId.isEmpty) {
+      const msg = 'Item abhi server par sync nahi hua';
+      await _queueService.editQueue(
+        id: op.id!,
+        status: 'pending',
+        lastError: msg,
+      );
+      await _databaseService.setHandoverStatus(
+        handover.id,
+        'pending',
+        lastError: msg,
+      );
+      return;
+    }
+    await _queueService.editQueue(id: op.id!, status: 'syncing');
+    await _databaseService.setHandoverStatus(handover.id, 'syncing');
+    var remoteId = await _apiService.findHandoverByClientId(handover.id);
+    remoteId ??= await _apiService.createHandover(
+      handover.toApimap(itemRemoteId: itemRemoteId),
+    );
+    await _databaseService.completeSyncedHandover(op, remoteId: remoteId);
   }
 }

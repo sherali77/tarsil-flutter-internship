@@ -31,7 +31,7 @@ HandOverModel testHandover({String itemLocalId = 'item-1'}) => HandOverModel(
   acuracymeters: 31.5204,
   signatureBase64: 'abc',
   createdAt: DateTime.parse('2026-12-11T10:00:00.000'),
-  syncStatus: 'pending',
+  syncStatus: 'pending', remoteId: '', lastError: '',
 );
 
 void main() {
@@ -72,7 +72,7 @@ void main() {
         acuracymeters: 31.5204,
         signatureBase64: 'abc',
         createdAt: DateTime.now(),
-        syncStatus: 'pending',
+        syncStatus: 'pending', remoteId: '', lastError: '',
       );
 
       await db.addHandover(noLocation);
