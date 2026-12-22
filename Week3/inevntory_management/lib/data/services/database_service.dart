@@ -738,9 +738,11 @@ class DatabaseService {
     }
   }
 
-  Future<void> close() async {
-    final db = await _db;
-    await db!.close();
+   Future<void> close() async {
+    final opening = _db;
+    if (opening == null) return;
     _db = null;
+    final db = await opening;
+    await db.close();
   }
 }

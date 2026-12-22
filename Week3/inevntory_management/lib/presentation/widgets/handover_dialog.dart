@@ -150,7 +150,9 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
           else if (_locationStatus != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(_locationStatus!),
+              child: Text(
+                '$_locationStatus. You can still continue without location.',
+              ),
             )
           else
             const Padding(

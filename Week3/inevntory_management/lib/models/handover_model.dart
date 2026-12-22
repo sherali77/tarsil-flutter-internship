@@ -75,8 +75,8 @@ class HandOverModel {
       syncStatus: map['syncStatus']?.toString() ?? 'pending',
       latitude: (map['latitude'] as num?)?.toDouble(),
       longitude: (map['longitude'] as num?)?.toDouble(),
-      remoteId: (map['remoteId']?.toString()) ?? '',
-      lastError: (map['lastError']?.toString()) ?? '',
+      remoteId: map['remoteId']?.toString(),
+      lastError: map['lastError']?.toString(),
       acuracymeters: (map['acuracymeters'] as num?)?.toDouble(),
       createdAt: DateTime.parse(map['createdAt'].toString()),
     );

@@ -23,9 +23,9 @@ class ItemProvider extends ChangeNotifier {
   bool _isLocating = false;
   bool get isLocating => _isLocating;
   bool _needsLocationSettings = false;
-bool _needsAppSettings = false;
-bool get needsLocationSettings => _needsLocationSettings;
-bool get needsAppSettings => _needsAppSettings;
+  bool _needsAppSettings = false;
+  bool get needsLocationSettings => _needsLocationSettings;
+  bool get needsAppSettings => _needsAppSettings;
   List<Item> get items => List.unmodifiable(_itemList);
   List<SyncQueueModel> get failedDeletes =>
       _failedOps.where((op) => op.operation == 'delete').toList();
@@ -176,6 +176,8 @@ bool get needsAppSettings => _needsAppSettings;
       } else if (e is PermissionForeverDeniedException) {
         _locationMessage = 'Location Denied Permanently';
         _needsAppSettings = true;
+      } else if (e is TimeOutException) {
+        _locationMessage = 'Location timed out (no signal)';
       } else {
         _locationMessage = 'Unable to get location';
       }
