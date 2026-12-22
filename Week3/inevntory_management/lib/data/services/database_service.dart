@@ -46,7 +46,7 @@ class DatabaseService {
         : join(await getDatabasesPath(), filepath);
     return openDatabase(
       path,
-      version: 5,
+      version: 6,
       onCreate: _createDb,
       onUpgrade: _upgradedb,
       onConfigure: (db) async {
@@ -71,6 +71,7 @@ class DatabaseService {
     await _createSyncQueueTable(db);
     await _createHandoverTable(db);
     await _addV5Columns(db);
+    await _addSkuIndex(db);
   }
 
   Future<void> _upgradedb(Database db, int oldVersion, int newVersion) async {
@@ -88,28 +89,21 @@ class DatabaseService {
       )
     ''');
 
-      await db.execute('''
-      INSERT INTO inventory_new (
-        localId,
-        remoteId,
-        name,
-        price,
-        sku,
-        stock,
-        updatedAt,
-        syncStatus
-      )
-      SELECT
-        'legacy-' || id,
-        NULL,
-        name,
-        price,
-        sku,
-        stock,
-        updatedAt,
-        'pending'
-      FROM inventory
-    ''');
+      final oldRows = await db.query('inventory', orderBy: 'id ASC');
+      final takenSkus = <String>{};
+      for (final row in oldRows) {
+        final sku = _uniqueSku(row['sku'].toString(), takenSkus);
+        await db.insert('inventory_new', {
+          'localId': 'legacy-${row['id']}',
+          'remoteId': null,
+          'name': row['name'],
+          'price': row['price'],
+          'sku': sku,
+          'stock': row['stock'],
+          'updatedAt': row['updatedAt'],
+          'syncStatus': 'pending',
+        });
+      }
 
       await db.execute('DROP TABLE inventory');
 
@@ -125,6 +119,124 @@ class DatabaseService {
     }
     if (oldVersion < 5) {
       await _addV5Columns(db);
+    }
+    if (oldVersion < 6) {
+      await _fixDuplicateSkus(db);
+      await _addSkuIndex(db);
+      await _queueOrphans(db);
+    }
+  }
+
+  String _uniqueSku(String sku, Set<String> taken) {
+    var candidate = sku;
+    var n = 2;
+    while (taken.contains(candidate.toLowerCase())) {
+      candidate = '$sku-$n';
+      n++;
+    }
+    taken.add(candidate.toLowerCase());
+    return candidate;
+  }
+
+  Future<void> _fixDuplicateSkus(DatabaseExecutor db) async {
+    final rows = await db.query(tableName, orderBy: 'rowid ASC');
+    final taken = <String>{};
+    for (final row in rows) {
+      final sku = row[skuColumn].toString();
+      final unique = _uniqueSku(sku, taken);
+      if (unique == sku) continue;
+
+      final localId = row[localIdColumn].toString();
+      final remoteId = row[remoteIdColumn]?.toString();
+      final renamed = {...row, skuColumn: unique, syncStatusColumn: 'pending'};
+      await db.update(
+        tableName,
+        {skuColumn: unique, syncStatusColumn: 'pending'},
+        where: '$localIdColumn = ?',
+        whereArgs: [localId],
+      );
+
+      if (remoteId != null && remoteId.isNotEmpty) {
+        await _queueService.addtoQueue(
+          SyncQueueModel(
+            localId: localId,
+            remoteId: remoteId,
+            operation: 'update',
+            payload: jsonEncode(renamed),
+          ),
+          executor: db,
+        );
+      } else {
+        await db.update(
+          'sync_queue',
+          {'payload': jsonEncode(renamed)},
+          where: "localId = ? AND operation = 'create' AND entityType = 'item'",
+          whereArgs: [localId],
+        );
+      }
+    }
+  }
+
+  Future<void> _addSkuIndex(DatabaseExecutor db) async {
+    await db.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_inventory_sku_nocase '
+      'ON $tableName($skuColumn COLLATE NOCASE)',
+    );
+  }
+
+  Future<void> _queueOrphans(DatabaseExecutor db) async {
+    final items = await db.rawQuery('''
+      SELECT * FROM $tableName i
+      WHERE (i.$remoteIdColumn IS NULL OR i.$remoteIdColumn = '')
+        AND NOT EXISTS (
+          SELECT 1 FROM sync_queue q
+          WHERE q.localId = i.$localIdColumn AND q.entityType = 'item'
+        )
+      ORDER BY i.rowid ASC
+    ''');
+    for (final row in items) {
+      final payload = {...row, syncStatusColumn: 'pending'};
+      await db.update(
+        tableName,
+        {syncStatusColumn: 'pending'},
+        where: '$localIdColumn = ?',
+        whereArgs: [row[localIdColumn]],
+      );
+      await _queueService.addtoQueue(
+        SyncQueueModel(
+          localId: row[localIdColumn].toString(),
+          operation: 'create',
+          payload: jsonEncode(payload),
+        ),
+        executor: db,
+      );
+    }
+
+    final handovers = await db.rawQuery('''
+      SELECT h.id FROM handover h
+      WHERE h.syncStatus != 'synced'
+        AND NOT EXISTS (
+          SELECT 1 FROM sync_queue q
+          WHERE q.localId = h.id AND q.entityType = 'handover'
+        )
+      ORDER BY h.createdAt ASC
+    ''');
+    for (final row in handovers) {
+      final id = row['id'].toString();
+      await db.update(
+        'handover',
+        {'syncStatus': 'pending'},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      await _queueService.addtoQueue(
+        SyncQueueModel(
+          localId: id,
+          operation: 'create',
+          entityType: 'handover',
+        ),
+        executor: db,
+      );
     }
   }
 
