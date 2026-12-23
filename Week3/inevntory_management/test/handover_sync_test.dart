@@ -19,7 +19,7 @@ class Rig {
   final SyncQueueService queue;
   final ApiService api;
   final SyncService sync;
-  final List<http.Request> calls; 
+  final List<http.Request> calls;
 
   Rig(this.db, this.queue, this.api, this.sync, this.calls);
 }
@@ -87,9 +87,9 @@ void main() {
   });
 
   // =====================================================
-  // 1) Migration v4 -> v5
+  // 1) Migration v4 -> v6
   // =====================================================
-  group('Migration v4 -> v5', () {
+  group('Migration v4 -> v6', () {
     const dbName = 'upgrade_v5_test.db';
 
     test('v4 data survives and new columns are added', () async {
@@ -161,7 +161,7 @@ void main() {
       db = DatabaseService(queue: queue, dbName: dbName);
       final raw = await db.database;
 
-      expect(await raw.getVersion(), 5);
+      expect(await raw.getVersion(), 6);
 
       // Purana data salamat
       expect((await db.getAllItems()).length, 1);
@@ -176,9 +176,12 @@ void main() {
       expect(handoverCols, containsAll(['remoteId', 'lastError']));
 
       // Purana queue op 'item' ban gaya (default)
+      // v6: the v4 handover had no queue op, so the migration adds one.
       final ops = await queue.getPendingOp();
-      expect(ops.length, 1);
+      expect(ops.length, 2);
       expect(ops.first.entityType, 'item');
+      expect(ops.last.entityType, 'handover');
+      expect(ops.last.localId, 'handover-1');
 
       await db.close();
       await deleteDatabase(path);
@@ -248,7 +251,7 @@ void main() {
     test('findHandoverByClientId returns id on exact match', () async {
       final rig = makeRig(
         (req) async => json([
-          {'id': '5', 'clientId': 'handover-10'}, 
+          {'id': '5', 'clientId': 'handover-10'},
           {'id': '6', 'clientId': 'handover-1'},
         ]),
       );
@@ -257,13 +260,15 @@ void main() {
       await rig.db.close();
     });
 
-    test('findHandoverByClientId returns null on 404 (MockAPI no match)',
-        () async {
-      final rig = makeRig((req) async => http.Response('Not found', 404));
+    test(
+      'findHandoverByClientId returns null on 404 (MockAPI no match)',
+      () async {
+        final rig = makeRig((req) async => http.Response('Not found', 404));
 
-      expect(await rig.api.findHandoverByClientId('handover-1'), isNull);
-      await rig.db.close();
-    });
+        expect(await rig.api.findHandoverByClientId('handover-1'), isNull);
+        await rig.db.close();
+      },
+    );
 
     test('findHandoverByClientId returns null on empty list', () async {
       final rig = makeRig((req) async => json([]));
@@ -304,33 +309,35 @@ void main() {
       await rig.db.close();
     });
 
-    test('2) offline: stays pending, op stays in queue, error thrown',
-        () async {
-      final rig = makeRig((req) async {
-        throw http.ClientException('no internet');
-      });
-      await rig.db.addItem(syncedItem());
-      await rig.db.addHandoverWithQueue(handover());
+    test(
+      '2) offline: stays pending, op stays in queue, error thrown',
+      () async {
+        final rig = makeRig((req) async {
+          throw http.ClientException('no internet');
+        });
+        await rig.db.addItem(syncedItem());
+        await rig.db.addHandoverWithQueue(handover());
 
-      await expectLater(
-        rig.sync.syncPendingItems(),
-        throwsA(isA<NetworkException>()),
-      );
+        await expectLater(
+          rig.sync.syncPendingItems(),
+          throwsA(isA<NetworkException>()),
+        );
 
-      final saved = await rig.db.getHandoverById('handover-1');
-      expect(saved!.syncStatus, 'pending');
-      final ops = await rig.queue.getPendingOp();
-      expect(ops.length, 1);
-      expect(ops.first.status, 'pending');
-      await rig.db.close();
-    });
+        final saved = await rig.db.getHandoverById('handover-1');
+        expect(saved!.syncStatus, 'pending');
+        final ops = await rig.queue.getPendingOp();
+        expect(ops.length, 1);
+        expect(ops.first.status, 'pending');
+        await rig.db.close();
+      },
+    );
 
     test('3) item not synced yet: no HTTP call, stays pending', () async {
       final rig = makeRig((req) async => json({'id': 'x'}));
       await rig.db.addItem(unsyncedItem());
       await rig.db.addHandoverWithQueue(handover());
 
-      await rig.sync.syncPendingItems(); 
+      await rig.sync.syncPendingItems();
 
       expect(rig.calls, isEmpty);
       final saved = await rig.db.getHandoverById('handover-1');
@@ -361,27 +368,29 @@ void main() {
       await rig.db.close();
     });
 
-    test('5) already on server: no duplicate POST, just marks synced',
-        () async {
-      final rig = makeRig((req) async {
-        if (req.method == 'GET') {
-          return json([
-            {'id': 'srv-5', 'clientId': 'handover-1'},
-          ]);
-        }
-        return json({'id': 'should-not-be-used'}, 201);
-      });
-      await rig.db.addItem(syncedItem());
-      await rig.db.addHandoverWithQueue(handover());
+    test(
+      '5) already on server: no duplicate POST, just marks synced',
+      () async {
+        final rig = makeRig((req) async {
+          if (req.method == 'GET') {
+            return json([
+              {'id': 'srv-5', 'clientId': 'handover-1'},
+            ]);
+          }
+          return json({'id': 'should-not-be-used'}, 201);
+        });
+        await rig.db.addItem(syncedItem());
+        await rig.db.addHandoverWithQueue(handover());
 
-      await rig.sync.syncPendingItems();
+        await rig.sync.syncPendingItems();
 
-      expect(rig.calls.where((r) => r.method == 'POST'), isEmpty);
-      final saved = await rig.db.getHandoverById('handover-1');
-      expect(saved!.syncStatus, 'synced');
-      expect(saved.remoteId, 'srv-5');
-      expect(await rig.queue.getPendingOp(), isEmpty);
-      await rig.db.close();
-    });
+        expect(rig.calls.where((r) => r.method == 'POST'), isEmpty);
+        final saved = await rig.db.getHandoverById('handover-1');
+        expect(saved!.syncStatus, 'synced');
+        expect(saved.remoteId, 'srv-5');
+        expect(await rig.queue.getPendingOp(), isEmpty);
+        await rig.db.close();
+      },
+    );
   });
 }

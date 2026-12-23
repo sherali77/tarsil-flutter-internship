@@ -49,38 +49,32 @@ void main() {
     tearDown(() => db.close());
 
     test('refresh keeps items that have handovers', () async {
-  final oldItem = testItem().copyWith(
-    remoteId: 'remote-1',
-    syncStatus: 'synced',
-  );
+      final oldItem = testItem().copyWith(
+        remoteId: 'remote-1',
+        syncStatus: 'synced',
+      );
 
-  await db.addItem(oldItem);
-  await db.addHandover(testHandover());
+      await db.addItem(oldItem);
+      await db.addHandover(testHandover());
 
-  final newRemoteItem = Item(
-    localId: 'new-item',
-    remoteId: 'remote-2',
-    name: 'Keyboard',
-    price: 500,
-    sku: 'KEY-01',
-    stock: 10,
-    syncStatus: 'synced',
-  );
+      final newRemoteItem = Item(
+        localId: 'new-item',
+        remoteId: 'remote-2',
+        name: 'Keyboard',
+        price: 500,
+        sku: 'KEY-01',
+        stock: 10,
+        syncStatus: 'synced',
+      );
 
-  await db.applyRemoteItems([newRemoteItem], []);
+      await db.applyRemoteItems([newRemoteItem], []);
 
-  final items = await db.getAllItems();
+      final items = await db.getAllItems();
 
-  expect(items.length, 2);
-  expect(
-    items.any((item) => item.localId == 'item-1'),
-    isTrue,
-  );
-  expect(
-    items.any((item) => item.remoteId == 'remote-2'),
-    isTrue,
-  );
-});
+      expect(items.length, 2);
+      expect(items.any((item) => item.localId == 'item-1'), isTrue);
+      expect(items.any((item) => item.remoteId == 'remote-2'), isTrue);
+    });
 
     test('saved handover is read back with the same fields', () async {
       await db.addItem(testItem());
@@ -134,10 +128,10 @@ void main() {
     });
   });
 
-  group('Migration v3 -> v5', () {
+  group('Migration v3 -> v6', () {
     const dbName = 'upgrade_test.db';
 
-    test('old v3 database upgrades to v5 without losing items', () async {
+    test('old v3 database upgrades to v6 without losing items', () async {
       final path = join(await getDatabasesPath(), dbName);
       await deleteDatabase(path);
 
@@ -179,7 +173,7 @@ void main() {
       final db = buildDb(dbName);
       final raw = await db.database;
 
-      expect(await raw.getVersion(), 5);
+      expect(await raw.getVersion(), 6);
 
       final items = await db.getAllItems();
       expect(items.length, 1);
