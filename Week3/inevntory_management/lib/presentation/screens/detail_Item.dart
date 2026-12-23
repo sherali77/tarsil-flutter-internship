@@ -309,7 +309,7 @@ class _DetailItemState extends State<DetailItem> {
                                 onPressed: () =>
                                     context.read<ItemProvider>().syncItems(),
                                 icon: const Icon(Icons.sync),
-                                label: const Text('Retry'),
+                                label: const Text('Sync'),
                               ),
                           ],
                         ),

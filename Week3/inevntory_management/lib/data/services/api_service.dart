@@ -48,12 +48,6 @@ class ApiService {
   return (items: items, skippedIds: skippedIds);
 }
 
-  Future<Item> getItemById(String id) async {
-    final response = await _client.get('$baseUrl/items/$id');
-    final data = jsonDecode(response.body);
-    return Item.fromApimap(data,localId: id);
-  }
-
   Future<Item> addItem(Item item) async {
   final response = await _client.post('$baseUrl/items', item.toApimap());
   final data = jsonDecode(response.body);
@@ -74,7 +68,6 @@ class ApiService {
    await _client.delete('$baseUrl/items/$remoteId');
   }
 
-  // Server par nayi handover banata hai. Server ki id wapas deta hai.
 Future<String> createHandover(Map<String, dynamic> body) async {
   final response = await _client.post('$baseUrl/handovers', body);
 

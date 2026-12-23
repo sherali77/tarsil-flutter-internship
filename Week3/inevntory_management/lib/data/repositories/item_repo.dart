@@ -55,20 +55,6 @@ class ItemRepo {
     }
   }
 
-  Future<Item?> getItemById(String id) async {
-    try {
-      return await _databaseService.getItemById(id);
-    } on AppExceptions {
-      rethrow;
-    } catch (e, stackTrace) {
-      throw UnexpectedExeption(
-        message: "failed to get item",
-        orignalError: e,
-        stackTrace: stackTrace,
-      );
-    }
-  }
-
   Future<void> updateItem(Item item) async {
     try {
       await _databaseService.updateItemWithQueue(item);
