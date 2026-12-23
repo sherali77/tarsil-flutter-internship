@@ -38,8 +38,8 @@ Week 4 adds **Handover Records**: when an item is handed to someone, the app rec
 - Record a handover for an item: recipient name, optional location, drawn signature.
 - Signature is drawn with our own `CustomPainter` (no signature package), encoded to PNG, stored as a **base64 text** column and shown again from that text.
 - Location is captured once, only when the user taps **Use my location**. It is optional: a handover can be saved without it.
-- The item detail screen shows the latest handover with its sync status, failure reason and a **Retry** button.
-- A map screen shows handovers that have a location.
+- The item detail screen shows the latest handover with its sync status, failure reason and a **Sync** button.
+- A map screen shows handovers that have a location, and a marker leads to its item.
 - Handovers are saved offline, survive an app restart and sync after their item.
 
 ---
@@ -58,7 +58,9 @@ Everything is free and needs no API key or billing account.
 | `uuid` | Client generated ids (`localId`, handover `id`) |
 | `geolocator` | One-time location and permission states |
 | `flutter_map` + `latlong2` | Map widget |
-| OpenStreetMap tiles | Free tile source (attribution shown on the map) |
+| OpenStreetMap tiles | Free tile source (attribution always shown on the map) |
+| `url_launcher` | Opens the OpenStreetMap copyright page from the attribution |
+| `google_fonts` | Text styles |
 | MockAPI.io (free plan) | Fake REST backend |
 
 Not used on purpose: Google Maps (needs a key and billing), any signature package, `path_provider` / files for signatures.
@@ -124,7 +126,7 @@ SQLite             MockAPI                          geolocator plugin
 
 - `SyncService` reads the queue and calls `DatabaseService`, `SyncQueueService` and `ApiService`.
 - `LocationService` implements `LocationServiceInterface`, so tests can pass a fake. The repository receives it through its constructor (`main.dart` wires the real one).
-- Screens contain no SQL, plugin, HTTP or JSON code.
+- Screens contain no SQL, geolocator, HTTP or JSON code. One exception to the layer rules remains: base64 encoding, decoding and the size check are still called from the dialog and `SignatureView` (see [Known limits](#known-limits)).
 - Errors travel as `AppExceptions` -> `ErrorMapper` -> short message in the provider.
 
 Layer rules: Screen -> Provider -> Repository -> Service. A screen never talks to a service directly.
@@ -133,7 +135,7 @@ Layer rules: Screen -> Provider -> Repository -> Service. A screen never talks t
 
 ## Database schema and migration
 
-Database file `inventory.db`, **current version 5**, three tables. Foreign keys are switched on with `PRAGMA foreign_keys = ON`.
+Database file `inventory.db`, **current version 6**, three tables. Foreign keys are switched on with `PRAGMA foreign_keys = ON`.
 
 ### `inventory`
 
@@ -141,7 +143,8 @@ Database file `inventory.db`, **current version 5**, three tables. Foreign keys 
 |---|---|---|
 | `localId` | `TEXT PRIMARY KEY` | UUID made on the phone |
 | `remoteId` | `TEXT` | Id given by MockAPI after a successful create |
-| `name`, `sku` | `TEXT NOT NULL` | |
+| `name` | `TEXT NOT NULL` | |
+| `sku` | `TEXT NOT NULL` | **v6.** Unique, ignoring upper/lower case (index `idx_inventory_sku_nocase`) |
 | `price` | numeric `NOT NULL` | |
 | `stock` | `INT NOT NULL` | |
 | `updatedAt` | `TEXT NOT NULL` | ISO-8601 |
@@ -184,14 +187,21 @@ The server item id is **not** copied into the handover table. It is read from th
 
 | From | To | What changes |
 |---|---|---|
-| 1 | 2 | `inventory` rebuilt with `localId` (text key), `remoteId`, `syncStatus`; old rows copied as `legacy-<id>` |
+| 1 | 2 | `inventory` rebuilt with `localId` (text key), `remoteId`, `syncStatus`; old rows copied as `legacy-<id>`; duplicate SKUs get a suffix |
 | 2 | 3 | `sync_queue` added |
 | 3 | 4 | `handover` table added |
 | 4 | 5 | `handover.remoteId`, `handover.lastError`, `sync_queue.entityType` (default `'item'`) |
+| 5 | 6 | Duplicate SKUs renamed, unique SKU index added, records missing from the queue are queued |
 
-Old migrations are never edited. A new version adds a new `if (oldVersion < N)` block. The v5 columns are added by one helper that both a fresh install and an upgrade call, so both end up with the same handover and queue columns.
+Each version has its own `if (oldVersion < N)` block, so a version 1 database runs all of them and a version 5 database runs only the last. The v5 columns and the v6 SKU index are added by helpers that both a fresh install and an upgrade call, so both follow the same rules.
 
-Tests: `test/handover_db_test.dart` upgrades a real v3 database and `test/handover_sync_test.dart` upgrades a v4 database with data, checking the old rows survive and the new columns exist.
+**Duplicate SKUs.** "LAP-1" and "lap-1" count as the same SKU. The oldest row keeps its SKU and later ones get a suffix (`lap-1-2`). No row is deleted. If the renamed item is already on the server, an `update` is queued so the server gets the new SKU.
+
+**Records missing from the queue.** Sync only reads `sync_queue`. Items from version 1 and handovers from version 4 had no queue row, so they could never sync. The v6 step adds a `create` operation for each of them, items first.
+
+**Why the 1 -> 2 block was edited.** Normally an old migration is never changed. This one crashed when old data had duplicate SKUs, so those users never got past version 1 and a later block could not help them.
+
+Tests: `test/migrationv6_test.dart` upgrades v1 and v5 databases, `test/handover_db_test.dart` a v3 database and `test/handover_sync_test.dart` a v4 database. They check that old rows survive and that missing queue rows are added.
 
 ### Relation between items and handovers
 
@@ -212,10 +222,10 @@ Location is requested **only when the user taps "Use my location"**, never at ap
 |---|---|
 | Granted | Position is read. The dialog shows "Location captured" with the accuracy. Latitude, longitude and accuracy are saved |
 | Denied | Message "Location Denied". The user can continue and the handover is saved **without** a location |
-| Denied permanently | Message "Location Denied Permanently". The handover can still be saved without a location |
-| Location services off | Message "Location Disabled". The handover can still be saved without a location |
-| No signal / timeout | `TimeOutException` with a readable message. The handover can still be saved |
-| Any other failure | Message "Unable to get location" |
+| Denied permanently | Message "Location Denied Permanently" and an **Open app settings** button. The handover can still be saved without a location |
+| Location services off | Message "Location Disabled" and an **Open location settings** button. The handover can still be saved without a location |
+| No signal / timeout | Message "Location timed out (no signal)". The handover can still be saved |
+| Any other failure | Message "Unable to get location". The handover can still be saved |
 
 On the detail screen a handover without a location shows "No location recorded", and it is not drawn on the map.
 
@@ -223,7 +233,7 @@ On the detail screen a handover without a location shows "No location recorded",
 
 ## Signature design
 
-1. **Drawing.** `SignaturePad` uses a `CustomPainter` and pointer events. `SignaturePadController` holds the strokes (list of point lists) and calls `notifyListeners()` on every change; the painter repaints from the controller.
+1. **Drawing.** `SignaturePad` uses a `CustomPainter` and a `GestureDetector` (pan events). `SignaturePadController` holds the strokes (list of point lists) and calls `notifyListeners()` on every change; the painter repaints from the controller.
 2. **Empty check.** An empty pad is rejected with a message ("signature is required").
 3. **Encoding.** `encodeSignature` draws the strokes on a white 300 x 150 canvas with `PictureRecorder`, converts it to PNG bytes and then to a base64 string.
 4. **Size limit.** `maxSignatureLength = 100000` characters. A longer string is refused with "Signature is too large, please sign again smaller". Base64 is about 33 percent bigger than the PNG (4 characters for every 3 bytes).
@@ -235,10 +245,11 @@ On the detail screen a handover without a location shows "No location recorded",
 
 ## Map
 
-- Free OpenStreetMap tiles with the attribution layer visible.
-- A marker is shown for every handover that has a location; tapping a marker shows a short summary.
-- Offline: tiles do not load but the screen does not crash, and markers still show because they come from SQLite, not from the network. A tile error is written to the debug log.
-- The map opens centred on Lahore.
+- Free OpenStreetMap tiles. "© OpenStreetMap contributors" is always visible and links to the copyright page.
+- A marker is shown for every handover with a valid location. Tapping it shows the item, recipient, accuracy and sync status, with an **Open item** button.
+- The map opens on the markers: one marker is centred, several are fitted on screen. It opens on Lahore only when there are none.
+- Offline: a banner says "Map offline. Markers still work." Markers come from SQLite, not from the network. The banner is set by the first failed tile only, so the screen does not rebuild for every tile.
+- Loading, error (with **Retry**) and "no handovers with a location yet" states are shown.
 
 ---
 
@@ -274,14 +285,14 @@ For a **handover** operation:
 | Server or other error | `failed` with `lastError` | `failed` | continues with unrelated operations |
 | Item not on server yet | `pending` with reason | `pending` | continues |
 
-- A **failed** operation is picked up again on the next sync. The **Retry** button on the detail screen simply starts a sync.
+- A **failed** operation is picked up again on the next sync. The **Sync** button next to the handover on the detail screen starts that sync.
 - One failing item does not block unrelated items: after a non-network failure the other operations for different records still run. What does block: a network error stops the whole run, because every later request would fail the same way.
 - `_isSyncing` stops two syncs from running at the same time.
-- Old handovers saved before the queue existed are put into the queue automatically (`requeueOrphanHandovers`) at the start of a sync.
+- Handovers saved before they were added to the queue (version 4) are queued once, by the v6 migration.
 
 ### Item deleted while a handover is pending
 
-Deleting an item that has handovers is **blocked locally**, so no orphan handover can be created by a local delete.
+Deleting an item that has handovers is **blocked locally**, so no orphan handover can be created by a local delete. The pending handover still syncs.
 
 ---
 
@@ -316,12 +327,18 @@ flutter test
 
 | File | What it covers |
 |---|---|
-| `test/widget_test.dart` | Item model, queue model, error mapper, validators |
-| `test/handover_db_test.dart` | Save and read a handover, save without a location, missing item rejected, migration v3 -> v5 |
-| `test/handover_sync_test.dart` | Migration v4 -> v5 with data, `addHandoverWithQueue` (saved together, rolled back together), `ApiService` handover calls, and 5 sync cases: success (clean body, `synced`), offline (stays `pending`), item not synced yet (no HTTP call), server error (`failed` with reason), already on the server (no duplicate `POST`) |
-| `test/signature_test.dart` | Empty and corrupt strings give `null`, valid base64 round trip, `SignatureView` placeholder for empty and corrupt text |
+| `widget_test.dart` | Item model, queue model, error mapper, validators |
+| `handover_db_test.dart` | Save and read a handover, save without a location, missing item rejected, refresh keeps items with handovers, upgrade from v3 |
+| `handover_sync_test.dart` | Upgrade from v4, handover and queue row saved or rolled back together, handover API calls, sync success, offline, item not synced yet, server error, already on the server |
+| `handover_test.dart` | Retry after a failure, and no duplicate handover after a lost response |
+| `migrationv6_test.dart` | Duplicate SKUs from v1 and v5, missing queue rows added, unique SKU index on fresh and upgraded databases |
+| `sync_rules_test.dart` | Item sync, one failed item does not block others, offline, several edits send one update, delete rules, refresh keeps local edits |
+| `location_permission_test.dart` | Every permission state with a fake location service, and a handover saved after denial |
+| `handover_dialog_test.dart` | Empty name and empty signature rejected, permission messages and settings buttons |
+| `signature_test.dart` | Empty and corrupt strings, base64 round trip, `SignatureView` placeholder |
+| `signature_roundtrip_test.dart` | A real signature drawn, encoded, stored, read back and shown |
 
-Not yet covered by automatic tests: permission denied with a fake location service, an end-to-end signature encode then decode, and retry after failure then success. See [Known limits](#known-limits).
+One test is skipped on purpose: "lost response on item create does not make a duplicate" in `sync_rules_test.dart`. It describes a known bug (see [Known limits](#known-limits)); remove its `skip:` line after the fix.
 
 ---
 
@@ -341,7 +358,7 @@ Tick a row only after you really ran it, and keep screenshots or notes as eviden
 | Sync success | Reconnect and sync | Handover and signature reach MockAPI; status `synced` | [ ] |
 | Signature from the server | Load a handover whose signature came from MockAPI | Image shows from the string | [ ] (not supported yet) |
 | Sync failure and retry | Cause a failed upload, then retry | Failure reason visible; retry works; no false success | [ ] |
-| Lost response | Lose the response after a create | No duplicate (clientId lookup) | [ ] |
+| Lost response | Lose the response after a create | No duplicate handover (clientId lookup); items are a known limit | [ ] (handover covered by a test) |
 | Delete | Delete an item with a handover | Blocked with a clear message; nothing deleted | [ ] |
 | Missing parent locally | Save a handover for a missing item | Rejected; nothing queued | [ ] (covered by a test) |
 | Parent deleted while handover pending | Try to delete the item, then sync | Delete blocked; handover still syncs | [ ] |
@@ -359,26 +376,34 @@ Honest list of what is **not** done or not guaranteed.
 - **Lost response on item create:** items have no `clientId` lookup before a retried create, so a lost response can still create a duplicate item on MockAPI. Handovers are protected by the `clientId` lookup. MockAPI has no idempotency keys and no unique constraint.
 - MockAPI does not enforce relations, so a handover for a missing item is only prevented by the app, not by the server.
 - Signatures are never read back from MockAPI; the app always displays the copy in its own database.
+- **Handovers are not guaranteed exactly once either:** the lookup and the `POST` are two requests, so a first request that arrives late could still create a second record.
+- If the app closes during a sync, a record can keep showing `syncing` until the next successful sync. The operation itself is retried.
+- When an item upload fails, its handover only says "Item not synced yet", not that the item must be fixed first.
+- An item deleted on the server is kept if it has handovers, but still shows `synced`.
 - Last-sync-wins for updates; no conflict resolution. Sync is manual (**Sync Now**), no background sync.
 
 **Database and migration**
-- Upgrading from version 1 can fail if old data has duplicate SKUs, because the rebuilt table has `UNIQUE` on `sku` and the copy does not remove duplicates.
-- Rows upgraded from version 1 are marked `pending` but have no queue entry, so they do not sync until edited.
-- A fresh database and an upgraded one differ slightly (`price` type and the `UNIQUE` on `sku`).
-- Column names `recepientName` and `acuracymeters` (and the file `faliure.dart`) are misspelled; renaming needs another migration, so they were kept.
+- `price` is `REAL` in a fresh database and `INTEGER` in one upgraded from version 1. SQLite still stores decimals correctly in both.
+- Column names `recepientName` and `acuracymeters` are misspelled; renaming them needs another migration, so they were kept.
 
 **Location**
-- When permission is permanently denied, or location services are off, the app shows a message but has **no button that opens the system settings**.
-- Coordinates are not range checked before saving.
+- Coordinates are not range checked before saving. The map skips invalid ones.
+
+**Signature**
+- Base64 encoding, decoding and the size check are called from the dialog and `SignatureView`. They belong in a signature service.
+- The 100000 character limit is an estimate, not yet measured against MockAPI.
+- Only an empty pad is rejected, so a single dot is accepted as a signature.
 
 **UI**
 - Only the **latest** handover of an item is shown, so an older failed handover has no visible status.
-- The map always opens on Lahore, and offline tiles show no on-screen message.
+- The map's offline banner stays until the map is opened again, even if the network returns.
+- Several handovers at the same place have overlapping markers.
+- The map and the home screen share one loading and error state in the provider.
 - A refused delete still closes the detail screen.
 - Signing on a very small screen with the keyboard open may scroll the dialog; test on a phone.
 
 **Tests**
-- No automatic test yet for permission denied (fake location service), end-to-end encode then decode of a real signature, or retry after failure.
+- The signature size limit has no real test yet; the current ones only check the constant.
 
 ---
 
@@ -409,13 +434,19 @@ lib/
 │   ├── providers/item_provider.dart
 │   ├── screens/ (home_page, create_item, detail_Item, map_view, pendings_items)
 │   ├── utils/ (date_format, item_validator, signature_codec)
-│   └── widgets/ (handover_dialog, signature_pad, signature_view, delete_dialog, item_card, empty_state, location_dialog)
+│   └── widgets/ (handover_dialog, signature_pad, signature_view, delete_dialog, item_card, empty_state)
 └── main.dart
 test/
 ├── widget_test.dart
 ├── handover_db_test.dart
+├── handover_dialog_test.dart
 ├── handover_sync_test.dart
-└── signature_test.dart
+├── handover_test.dart
+├── location_permission_test.dart
+├── migrationv6_test.dart
+├── signature_roundtrip_test.dart
+├── signature_test.dart
+└── sync_rules_test.dart
 ```
 
 ## Author
