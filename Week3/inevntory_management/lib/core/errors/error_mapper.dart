@@ -33,6 +33,9 @@ class ErrorMapper {
     if (error is ValidationException) {
       return ValidationFailure("Validation error occurred");
     }
+    if (error is InvalidLocationException) {
+      return ValidationFailure(error.message);
+    }
     if (error is SignatureException) {
       return ValidationFailure(error.message);
     }

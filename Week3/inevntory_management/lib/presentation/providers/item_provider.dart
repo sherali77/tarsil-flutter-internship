@@ -205,6 +205,8 @@ class ItemProvider extends ChangeNotifier {
       } else if (e is PermissionForeverDeniedException) {
         _locationMessage = 'Location Denied Permanently';
         _needsAppSettings = true;
+      } else if (e is InvalidLocationException) {
+        _locationMessage = 'The phone returned an invalid location';
       } else if (e is TimeOutException) {
         _locationMessage = 'Location timed out (no signal)';
       } else {

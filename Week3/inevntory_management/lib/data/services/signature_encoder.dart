@@ -13,7 +13,6 @@ class SignatureEncoder {
     if (strokes.isEmpty) {
       throw SignatureException(message: 'Signature is required');
     }
-
     const size = ui.Size(signatureWidth, signatureHeight);
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);

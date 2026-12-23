@@ -162,6 +162,10 @@ class ItemRepo {
 
   Future<void> addToHandoverQueue(HandOverModel handover) async {
     try {
+      final item = await _databaseService.getItemById(handover.itemLocalId);
+      if (item == null) {
+        throw NotFoundException(message: 'This item no longer exists');
+      }
       await _databaseService.addHandoverWithQueue(handover);
     } on AppExceptions {
       rethrow;
@@ -227,7 +231,13 @@ class ItemRepo {
 
   Future<LocationModel> getCurrentLocation() async {
     try {
-      return await _locationService.getLocation();
+      final location = await _locationService.getLocation();
+      if (!location.isValid) {
+        throw InvalidLocationException(
+          message: 'The phone returned an invalid location',
+        );
+      }
+      return location;
     } on AppExceptions {
       rethrow;
     } catch (e, stackTrace) {

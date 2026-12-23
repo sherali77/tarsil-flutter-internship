@@ -113,6 +113,14 @@ class PermissionForeverDeniedException extends AppExceptions {
   });
 }
 
+class InvalidLocationException extends AppExceptions {
+  InvalidLocationException({
+    required super.message,
+    super.orignalError,
+    super.stackTrace,
+  });
+}
+
 class SignatureException extends AppExceptions {
   SignatureException({
     required super.message,
