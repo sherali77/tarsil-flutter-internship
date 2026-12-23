@@ -651,6 +651,14 @@ class DatabaseService {
           if (pendingDeletes.contains(remoteId)) continue;
 
           final localItem = await getItemByRemoteId(remoteId, executor: txn);
+          if (localItem == null) {
+            final own = await getItemById(remoteItem.localId, executor: txn);
+            if (own != null &&
+                (own.remoteId == null || own.remoteId!.isEmpty)) {
+              await updateItem(own.copyWith(remoteId: remoteId), executor: txn);
+              continue;
+            }
+          }
           try {
             if (localItem == null) {
               await addItem(
@@ -850,7 +858,7 @@ class DatabaseService {
     }
   }
 
-   Future<void> close() async {
+  Future<void> close() async {
     final opening = _db;
     if (opening == null) return;
     _db = null;

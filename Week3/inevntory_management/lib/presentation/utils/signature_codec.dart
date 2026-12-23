@@ -17,16 +17,14 @@ Future<String?> encodeSignature(SignaturePadController controller) async {
 
   SignaturePainter(controller).paint(canvas, size);
   final picture = recorder.endRecording();
-  final image = await picture.toImage(
-    size.width.toInt(),
-    size.height.toInt(),
-  );
+  final image = await picture.toImage(size.width.toInt(), size.height.toInt());
   final data = await image.toByteData(format: ui.ImageByteFormat.png);
   image.dispose();
 
   if (data == null) return null;
   return base64Encode(data.buffer.asUint8List());
 }
+
 Uint8List? decodeSignature(String text) {
   if (text.isEmpty) return null;
   try {

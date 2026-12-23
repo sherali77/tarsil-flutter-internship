@@ -48,8 +48,10 @@ class _CreateItemState extends State<CreateItem> {
   Future<bool> _save() async {
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text("Please fill all fields correctly")));
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text("Please fill all fields correctly")),
+        );
       return false;
     }
     final provider = context.read<ItemProvider>();
@@ -81,13 +83,15 @@ class _CreateItemState extends State<CreateItem> {
       savedLocally = await provider.updateItem(updated);
     }
     if (provider.errormsg != null && provider.errormsg!.isNotEmpty) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(provider.errormsg!)),
-      );
-    }else{
-      messenger..hideCurrentSnackBar()..showSnackBar(
-        SnackBar(content: Text(editing == null ? "Item added" : "Item updated")),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(provider.errormsg!)));
+    } else {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(editing == null ? "Item added" : "Item updated"),
+          ),
+        );
     }
     return savedLocally;
   }
@@ -113,78 +117,80 @@ class _CreateItemState extends State<CreateItem> {
         child: Form(
           key: _formKey,
           child: ListView(
-              children: [
-                TextFormField(
-                  controller: _nameController,
-                  decoration: InputDecoration(
-                    labelText: "name",
-                    filled: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+            children: [
+              TextFormField(
+                controller: _nameController,
+                decoration: InputDecoration(
+                  labelText: "name",
+                  filled: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  validator: ItemValidator().nameValidate,
                 ),
-                SizedBox(height: 10),
-                TextFormField(
-                  controller: _priceController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(
-                    labelText: "price",
-                    filled: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  validator: ItemValidator().priceValidate,
+                validator: ItemValidator().nameValidate,
+              ),
+              SizedBox(height: 10),
+              TextFormField(
+                controller: _priceController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-                SizedBox(height: 10),
-                TextFormField(
-                  controller: _skuController,
-                  decoration: InputDecoration(
-                    labelText: "sku",
-                    filled: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                decoration: InputDecoration(
+                  labelText: "price",
+                  filled: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  validator: ItemValidator().skuValidate,
                 ),
-                SizedBox(height: 10),
-                TextFormField(
-                  controller: _stockController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: "stock",
-                    filled: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                validator: ItemValidator().priceValidate,
+              ),
+              SizedBox(height: 10),
+              TextFormField(
+                controller: _skuController,
+                decoration: InputDecoration(
+                  labelText: "sku",
+                  filled: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  validator: ItemValidator().stockValidate,
                 ),
-                SizedBox(height: 15),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    padding: EdgeInsets.symmetric(vertical: 14),
-                    backgroundColor: const Color.fromARGB(255, 66, 76, 80),
+                validator: ItemValidator().skuValidate,
+              ),
+              SizedBox(height: 10),
+              TextFormField(
+                controller: _stockController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: "stock",
+                  filled: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Text(
-                    "Save Item",
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  onPressed: () async {
-                    final saved = await _save();
-                    if (!saved || !mounted) return;
-                    Navigator.pop(context);
-                  },
                 ),
-              ],
-            ),
+                validator: ItemValidator().stockValidate,
+              ),
+              SizedBox(height: 15),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  backgroundColor: const Color.fromARGB(255, 66, 76, 80),
+                ),
+                child: Text(
+                  "Save Item",
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                onPressed: () async {
+                  final saved = await _save();
+                  if (!saved || !context.mounted) return;
+                  Navigator.pop(context);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

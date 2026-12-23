@@ -35,15 +35,16 @@ void main() {
       expect(find.text('No signature'), findsOneWidget);
     });
 
-    testWidgets('corrupt text shows placeholder instead of crashing',
-        (tester) async {
+    testWidgets('corrupt text shows placeholder instead of crashing', (
+      tester,
+    ) async {
       await show(tester, '%%% corrupt !!!');
       expect(find.text('No signature'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
-   group('signature limit', () {
+  group('signature limit', () {
     test('limit constant is a sensible positive number', () {
       expect(maxSignatureLength, greaterThan(0));
     });

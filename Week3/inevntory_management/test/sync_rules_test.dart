@@ -160,7 +160,7 @@ void main() {
           throwsA(isA<ValidationException>()),
         );
 
-        expect(server.calls, ['POST /items']);
+        expect(server.calls, ['GET /items', 'POST /items']);
         expect((await queue.getPendingOp()).length, 2);
       },
     );
@@ -214,22 +214,49 @@ void main() {
       },
     );
 
+    test('lost response on item create does not make a duplicate', () async {
+      server.loseNextItemResponse = true;
+      await db.addItemWithQueue(newItem('a'));
+
+      await expectLater(
+        sync.syncPendingItems(),
+        throwsA(isA<NetworkException>()),
+      );
+      expect(server.items.length, 1);
+      await sync.syncPendingItems();
+
+      expect(server.items.length, 1);
+      final saved = await db.getItemById('a');
+      expect(saved!.syncStatus, 'synced');
+      expect(saved.remoteId, '1');
+      expect(await queue.getPendingOp(), isEmpty);
+    });
+
     test(
-      'lost response on item create does not make a duplicate',
+      'refresh after a lost response links the item, no local copy',
       () async {
         server.loseNextItemResponse = true;
-        await db.addItemWithQueue(newItem('a'));
-
+        final item = newItem('a');
+        await db.addItemWithQueue(item);
         await expectLater(
           sync.syncPendingItems(),
           throwsA(isA<NetworkException>()),
         );
-        await sync.syncPendingItems();
+        // Edited before the refresh, so the SKU no longer matches the server.
+        await db.updateItemWithQueue(item.copyWith(sku: 'NEW-SKU'));
 
-        expect(server.items.length, 1);
+        await refresh();
+
+        final linked = (await db.getAllItems()).single;
+        expect(linked.localId, 'a');
+        expect(linked.remoteId, '1');
+        expect(linked.sku, 'NEW-SKU');
+        expect(linked.syncStatus, 'pending');
+
+        await sync.syncPendingItems();
+        expect(server.items.single['sku'], 'NEW-SKU');
+        expect((await db.getItemById('a'))!.syncStatus, 'synced');
       },
-      // Known gap. Remove this skip after adding the clientId lookup for items.
-      skip: 'Items have no clientId lookup yet',
     );
   });
 
@@ -241,6 +268,7 @@ void main() {
       await sync.syncPendingItems();
 
       expect(server.calls, [
+        'GET /items',
         'POST /items',
         'GET /handovers',
         'POST /handovers',
@@ -259,7 +287,7 @@ void main() {
         throwsA(isA<ValidationException>()),
       );
 
-      expect(server.calls, ['POST /items']);
+      expect(server.calls, ['GET /items', 'POST /items']);
       final saved = await db.getHandoverById('h1');
       expect(saved!.syncStatus, 'pending');
       expect(saved.lastError, isNotEmpty);

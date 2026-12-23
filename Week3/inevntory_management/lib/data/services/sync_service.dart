@@ -49,7 +49,7 @@ class SyncService {
               status,
               lastError: msg,
             );
-            if (isOffline) break; 
+            if (isOffline) break;
           }
           continue;
         }
@@ -87,11 +87,9 @@ class SyncService {
                 localBefore.copyWith(syncStatus: 'syncing'),
               );
             }
-            final remoteItem = await _apiService.addItem(queuedItem);
-            await _databaseService.completeSyncedOp(
-              op,
-              remoteId: remoteItem.remoteId,
-            );
+            var remoteId = await _apiService.findItemByClientId(op.localId);
+            remoteId ??= (await _apiService.addItem(queuedItem)).remoteId;
+            await _databaseService.completeSyncedOp(op, remoteId: remoteId);
           } else if (op.operation == 'update') {
             final localItem = await _databaseService.getItemById(op.localId);
             String? remoteId;

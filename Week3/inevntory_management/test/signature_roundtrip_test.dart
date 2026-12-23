@@ -62,7 +62,7 @@ void main() {
       );
       final saved = await db.getHandoverById('handover-1');
       stored = saved!.signatureBase64;
-      expect(stored, text); 
+      expect(stored, text);
       await db.close();
     });
 

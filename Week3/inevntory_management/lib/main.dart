@@ -22,12 +22,12 @@ void main() {
   final sync = SyncService(queue: queue, api: api, db: db);
   final LocationServiceInterface locationService = LocationService();
   final repo = ItemRepo(
-  queue: queue,
-  api: api,
-  sync: sync,
-  db: db,
-  locationService: locationService,
-);
+    queue: queue,
+    api: api,
+    sync: sync,
+    db: db,
+    locationService: locationService,
+  );
 
   runApp(
     ChangeNotifierProvider(
@@ -36,6 +36,7 @@ void main() {
     ),
   );
 }
+
 class InventoryManagement extends StatelessWidget {
   const InventoryManagement({super.key});
 

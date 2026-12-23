@@ -25,9 +25,7 @@ class _PendingItemsScreenState extends State<PendingItemsScreen> {
     final deletedItems = provider.softDeletedItems;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Pending Deletes'),
-      ),
+      appBar: AppBar(title: const Text('Pending Deletes')),
       body: provider.isLoading && deletedItems.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : deletedItems.isEmpty

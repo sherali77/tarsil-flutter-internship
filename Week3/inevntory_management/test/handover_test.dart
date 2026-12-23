@@ -24,20 +24,20 @@ class FakeServer {
     if (req.method == 'GET') {
       final clientId = req.url.queryParameters['clientId'];
       final found = handovers.where((h) => h['clientId'] == clientId).toList();
-      if (found.isEmpty) return http.Response('Not found', 404); 
+      if (found.isEmpty) return http.Response('Not found', 404);
       return http.Response(jsonEncode(found), 200);
     }
 
     // POST
     postCount++;
     if (mode == Mode.serverError) {
-      return http.Response('boom', 500); 
+      return http.Response('boom', 500);
     }
     final body = jsonDecode(req.body) as Map<String, dynamic>;
     final id = 'srv-${handovers.length + 1}';
-    handovers.add({...body, 'id': id}); 
+    handovers.add({...body, 'id': id});
     if (mode == Mode.loseResponse) {
-      throw http.ClientException('response lost'); 
+      throw http.ClientException('response lost');
     }
     return http.Response(jsonEncode({'id': id}), 201);
   }
@@ -136,13 +136,13 @@ void main() {
       );
       expect(rig.server.handovers.length, 1);
       var saved = await rig.db.getHandoverById('handover-1');
-      expect(saved!.syncStatus, 'pending'); 
+      expect(saved!.syncStatus, 'pending');
 
       rig.server.mode = Mode.ok;
       await rig.sync.syncPendingItems();
 
       expect(rig.server.postCount, 1);
-      expect(rig.server.handovers.length, 1); 
+      expect(rig.server.handovers.length, 1);
       saved = await rig.db.getHandoverById('handover-1');
       expect(saved!.syncStatus, 'synced');
       expect(saved.remoteId, 'srv-1');

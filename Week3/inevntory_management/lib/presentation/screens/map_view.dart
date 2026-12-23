@@ -4,7 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:inevntory_management/models/handover_model.dart';
 import 'package:inevntory_management/presentation/providers/item_provider.dart';
-import 'package:inevntory_management/presentation/screens/detail_Item.dart';
+import 'package:inevntory_management/presentation/screens/detail_item.dart';
 import 'package:provider/provider.dart';
 
 class MapView extends StatefulWidget {
@@ -83,8 +83,7 @@ class _MapViewState extends State<MapView> {
               item?.name ?? 'Item not found',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-            if (item != null)
-              Text('SKU: ${item.sku}  •  Stock: ${item.stock}'),
+            if (item != null) Text('SKU: ${item.sku}  •  Stock: ${item.stock}'),
             const SizedBox(height: 10),
             Text('Handed over to: ${h.recepientName}'),
             Text(
@@ -142,7 +141,9 @@ class _MapViewState extends State<MapView> {
     final located = handovers
         .where((h) => _isValid(h.latitude, h.longitude))
         .toList();
-    final points = located.map((h) => LatLng(h.latitude!, h.longitude!)).toList();
+    final points = located
+        .map((h) => LatLng(h.latitude!, h.longitude!))
+        .toList();
 
     final markers = [
       for (final h in located)
@@ -226,10 +227,7 @@ class _MapViewState extends State<MapView> {
           child: Column(
             children: [
               if (_tilesOffline)
-                _banner(
-                  'Map offline. Markers still work.',
-                  Icons.wifi_off,
-                ),
+                _banner('Map offline. Markers still work.', Icons.wifi_off),
               if (markers.isEmpty)
                 _banner(
                   'No handovers with a location yet.',

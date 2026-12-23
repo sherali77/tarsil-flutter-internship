@@ -21,12 +21,11 @@ class ItemRepo {
     required ApiService api,
     required SyncService sync,
     required DatabaseService db,
-    required LocationServiceInterface locationService,
+    required this._locationService,
   }) : _queueService = queue,
        _apiService = api,
        syncService = sync,
-       _databaseService = db,
-       _locationService = locationService;
+       _databaseService = db;
   Future<List<Item>> getAllItems() async {
     try {
       return await _databaseService.getAllItems();

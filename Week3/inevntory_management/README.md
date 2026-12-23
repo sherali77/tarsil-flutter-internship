@@ -265,6 +265,8 @@ On the detail screen a handover without a location shows "No location recorded",
 
 Operations are read in FIFO order (`createdAt ASC, id ASC`). The item is always queued before its handover, so the item goes first.
 
+For an **item create**, the app first looks up `clientId` on the server (`GET /items?clientId=...`). If the item is already there because an earlier response was lost, its id is reused and no second `POST` is sent. A refresh also links such an item to its server record by `clientId` instead of adding a second local copy.
+
 For a **handover** operation:
 
 1. Load the handover row. If it no longer exists, drop the queue row.
@@ -332,13 +334,11 @@ flutter test
 | `handover_sync_test.dart` | Upgrade from v4, handover and queue row saved or rolled back together, handover API calls, sync success, offline, item not synced yet, server error, already on the server |
 | `handover_test.dart` | Retry after a failure, and no duplicate handover after a lost response |
 | `migrationv6_test.dart` | Duplicate SKUs from v1 and v5, missing queue rows added, unique SKU index on fresh and upgraded databases |
-| `sync_rules_test.dart` | Item sync, one failed item does not block others, offline, several edits send one update, delete rules, refresh keeps local edits |
+| `sync_rules_test.dart` | Item sync, one failed item does not block others, offline, no duplicate item after a lost response, several edits send one update, delete rules, refresh keeps local edits |
 | `location_permission_test.dart` | Every permission state with a fake location service, and a handover saved after denial |
 | `handover_dialog_test.dart` | Empty name and empty signature rejected, permission messages and settings buttons |
 | `signature_test.dart` | Empty and corrupt strings, base64 round trip, `SignatureView` placeholder |
 | `signature_roundtrip_test.dart` | A real signature drawn, encoded, stored, read back and shown |
-
-One test is skipped on purpose: "lost response on item create does not make a duplicate" in `sync_rules_test.dart`. It describes a known bug (see [Known limits](#known-limits)); remove its `skip:` line after the fix.
 
 ---
 
@@ -358,7 +358,7 @@ Tick a row only after you really ran it, and keep screenshots or notes as eviden
 | Sync success | Reconnect and sync | Handover and signature reach MockAPI; status `synced` | [ ] |
 | Signature from the server | Load a handover whose signature came from MockAPI | Image shows from the string | [ ] (not supported yet) |
 | Sync failure and retry | Cause a failed upload, then retry | Failure reason visible; retry works; no false success | [ ] |
-| Lost response | Lose the response after a create | No duplicate handover (clientId lookup); items are a known limit | [ ] (handover covered by a test) |
+| Lost response | Lose the response after a create | No duplicate item or handover (clientId lookup) | [ ] (covered by tests) |
 | Delete | Delete an item with a handover | Blocked with a clear message; nothing deleted | [ ] |
 | Missing parent locally | Save a handover for a missing item | Rejected; nothing queued | [ ] (covered by a test) |
 | Parent deleted while handover pending | Try to delete the item, then sync | Delete blocked; handover still syncs | [ ] |
@@ -373,10 +373,9 @@ Tick a row only after you really ran it, and keep screenshots or notes as eviden
 Honest list of what is **not** done or not guaranteed.
 
 **Sync and server**
-- **Lost response on item create:** items have no `clientId` lookup before a retried create, so a lost response can still create a duplicate item on MockAPI. Handovers are protected by the `clientId` lookup. MockAPI has no idempotency keys and no unique constraint.
 - MockAPI does not enforce relations, so a handover for a missing item is only prevented by the app, not by the server.
 - Signatures are never read back from MockAPI; the app always displays the copy in its own database.
-- **Handovers are not guaranteed exactly once either:** the lookup and the `POST` are two requests, so a first request that arrives late could still create a second record.
+- **No exactly-once guarantee:** items and handovers are looked up by `clientId` before a create, but the lookup and the `POST` are two requests, so a first request that arrives late could still create a second record. MockAPI has no idempotency keys and no unique constraint.
 - If the app closes during a sync, a record can keep showing `syncing` until the next successful sync. The operation itself is retried.
 - When an item upload fails, its handover only says "Item not synced yet", not that the item must be fixed first.
 - An item deleted on the server is kept if it has handovers, but still shows `synced`.
@@ -432,7 +431,7 @@ lib/
 │   └── queue_model.dart
 ├── presentation/
 │   ├── providers/item_provider.dart
-│   ├── screens/ (home_page, create_item, detail_Item, map_view, pendings_items)
+│   ├── screens/ (home_page, create_item, detail_item, map_view, pendings_items)
 │   ├── utils/ (date_format, item_validator, signature_codec)
 │   └── widgets/ (handover_dialog, signature_pad, signature_view, delete_dialog, item_card, empty_state)
 └── main.dart

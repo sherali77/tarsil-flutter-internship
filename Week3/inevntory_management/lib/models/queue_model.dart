@@ -20,7 +20,7 @@ class SyncQueueModel {
     required this.operation,
     this.payload,
     this.status = 'pending',
-    this.entityType='item',
+    this.entityType = 'item',
     DateTime? createdAt,
     this.lastError,
   }) : createdAt = createdAt ?? DateTime.now();

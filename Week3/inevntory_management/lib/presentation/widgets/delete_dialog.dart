@@ -29,8 +29,9 @@ class DeleteDialog {
                           ? error
                           : 'Item deleted',
                     ),
-                    backgroundColor:
-                        error != null && error.isNotEmpty ? Colors.red : null,
+                    backgroundColor: error != null && error.isNotEmpty
+                        ? Colors.red
+                        : null,
                   ),
                 );
                 if (!context.mounted) return;

@@ -124,9 +124,7 @@ void main() {
 
     test('location services off', () async {
       final s = build(
-        FakeLocationService(
-          error: DisabledLocationException(message: 'off'),
-        ),
+        FakeLocationService(error: DisabledLocationException(message: 'off')),
       );
       final pos = await s.provider.getLocationUser();
 

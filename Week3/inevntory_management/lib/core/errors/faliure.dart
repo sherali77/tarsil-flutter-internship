@@ -58,5 +58,3 @@ class DisabledLocationFailure extends Failure {
 class UnknownFailure extends Failure {
   UnknownFailure(super.message);
 }
-
-

@@ -45,6 +45,7 @@ class SyncQueueService {
       );
     }
   }
+
   Future<void> deletePendingUpdatesForLocalId(
     String localId, {
     DatabaseExecutor? executor,
