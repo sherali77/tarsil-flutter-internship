@@ -202,6 +202,29 @@ class ItemRepo {
     }
   }
 
+  Future<HandOverModel> getServerHandover(HandOverModel local) async {
+    final remoteId = local.remoteId;
+    if (remoteId == null || remoteId.isEmpty) {
+      throw NotFoundException(
+        message: 'This handover is not on the server yet',
+      );
+    }
+    try {
+      return await _apiService.getHandover(
+        remoteId,
+        itemLocalId: local.itemLocalId,
+      );
+    } on AppExceptions {
+      rethrow;
+    } catch (e, stackTrace) {
+      throw UnexpectedExeption(
+        message: 'Failed to load the handover from the server',
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   Future<LocationModel> getCurrentLocation() async {
     try {
       return await _locationService.getLocation();

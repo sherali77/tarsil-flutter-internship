@@ -38,6 +38,12 @@ class ItemProvider extends ChangeNotifier {
   HandOverModel? _latestHandover;
   HandOverModel? get latesthandover => _latestHandover;
   String? _openItemId;
+  HandOverModel? _serverHandover;
+  HandOverModel? get serverHandover => _serverHandover;
+  bool _isLoadingServerHandover = false;
+  bool get isLoadingServerHandover => _isLoadingServerHandover;
+  String? _serverHandoverError;
+  String? get serverHandoverError => _serverHandoverError;
 
   void setLoading(bool value) {
     _isloading = value;
@@ -86,6 +92,8 @@ class ItemProvider extends ChangeNotifier {
 
   Future<void> loadLatesthandover(String itemLocalId) async {
     _openItemId = itemLocalId;
+    _serverHandover = null;
+    _serverHandoverError = null;
     setLoading(true);
     _latestHandover = null;
     try {
@@ -97,6 +105,26 @@ class ItemProvider extends ChangeNotifier {
       _latestHandover = null;
     } finally {
       setLoading(false);
+    }
+  }
+
+  Future<void> loadServerHandover() async {
+    final local = _latestHandover;
+    if (local == null || _isLoadingServerHandover) return;
+    _isLoadingServerHandover = true;
+    _serverHandover = null;
+    _serverHandoverError = null;
+    notifyListeners();
+    try {
+      final loaded = await itemrepo.getServerHandover(local);
+      if (_latestHandover?.id == local.id) _serverHandover = loaded;
+    } catch (e) {
+      if (_latestHandover?.id == local.id) {
+        _serverHandoverError = ErrorMapper.map(e).message;
+      }
+    } finally {
+      _isLoadingServerHandover = false;
+      notifyListeners();
     }
   }
 

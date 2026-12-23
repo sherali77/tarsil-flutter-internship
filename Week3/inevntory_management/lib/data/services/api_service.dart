@@ -6,6 +6,7 @@ import 'package:inevntory_management/data/services/http_client.dart';
 
 import 'dart:async';
 
+import 'package:inevntory_management/models/handover_model.dart';
 import 'package:inevntory_management/models/item.dart';
 
 class ApiService {
@@ -89,6 +90,28 @@ class ApiService {
       throw ParsingException(message: 'Server did not return an id');
     }
     return id;
+  }
+
+  Future<HandOverModel> getHandover(
+    String remoteId, {
+    required String itemLocalId,
+  }) async {
+    try {
+      final response = await _client.get('$baseUrl/handovers/$remoteId');
+      final dynamic data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic>) {
+        throw ParsingException(message: 'Unexpected response format');
+      }
+      return HandOverModel.fromApimap(data, itemLocalId: itemLocalId);
+    } on NotFoundException {
+      throw NotFoundException(message: 'Handover not found on server');
+    } on FormatException catch (e, st) {
+      throw ParsingException(
+        message: 'Invalid server response',
+        orignalError: e,
+        stackTrace: st,
+      );
+    }
   }
 
   Future<String?> findHandoverByClientId(String clientId) =>

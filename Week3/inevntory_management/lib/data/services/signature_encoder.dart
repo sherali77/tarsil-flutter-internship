@@ -9,8 +9,6 @@ class SignatureEncoder {
 
   final int maxLength;
   SignatureEncoder({this.maxLength = defaultMaxLength});
-
-  // Strokes -> PNG -> base64. Throws SignatureException if it cannot be used.
   Future<String> encode(List<Stroke> strokes) async {
     if (strokes.isEmpty) {
       throw SignatureException(message: 'Signature is required');

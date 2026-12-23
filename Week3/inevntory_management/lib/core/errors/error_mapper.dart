@@ -28,7 +28,7 @@ class ErrorMapper {
       return UnexpectedFailure(error.message);
     }
     if (error is NotFoundException) {
-      return NotFoundFailure("Item not found on server");
+      return NotFoundFailure(error.message);
     }
     if (error is ValidationException) {
       return ValidationFailure("Validation error occurred");

@@ -321,6 +321,37 @@ class _DetailItemState extends State<DetailItem> {
                               fontSize: 12,
                             ),
                           ),
+                        if (handover.remoteId?.isNotEmpty ?? false)
+                          OutlinedButton.icon(
+                            onPressed: itemProvider.isLoadingServerHandover
+                                ? null
+                                : () => context
+                                      .read<ItemProvider>()
+                                      .loadServerHandover(),
+                            icon: const Icon(Icons.cloud_download),
+                            label: Text(
+                              itemProvider.isLoadingServerHandover
+                                  ? 'Loading...'
+                                  : 'Load signature from server',
+                            ),
+                          ),
+                        if (itemProvider.serverHandoverError != null)
+                          Text(
+                            itemProvider.serverHandoverError!,
+                            style: const TextStyle(color: Colors.red),
+                          ),
+                        if (itemProvider.serverHandover != null) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            'Signature from server '
+                            '(id ${itemProvider.serverHandover!.remoteId})',
+                          ),
+                          const SizedBox(height: 5),
+                          SignatureView(
+                            base64Text:
+                                itemProvider.serverHandover!.signatureBase64,
+                          ),
+                        ],
                       ],
                     ],
                   ),

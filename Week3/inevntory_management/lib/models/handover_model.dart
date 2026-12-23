@@ -82,6 +82,26 @@ class HandOverModel {
     );
   }
 
+  factory HandOverModel.fromApimap(
+    Map<String, dynamic> map, {
+    required String itemLocalId,
+  }) {
+    double? number(Object? value) => double.tryParse(value?.toString() ?? '');
+    return HandOverModel(
+      id: map['clientId']?.toString() ?? '',
+      itemLocalId: itemLocalId,
+      recepientName: map['recipientName']?.toString() ?? '',
+      signatureBase64: map['signatureBase64']?.toString() ?? '',
+      syncStatus: 'synced',
+      latitude: number(map['latitude']),
+      longitude: number(map['longitude']),
+      acuracymeters: number(map['accuracyMeters']),
+      remoteId: map['id']?.toString(),
+      lastError: null,
+      createdAt: DateTime.tryParse(map['createdAt']?.toString() ?? ''),
+    );
+  }
+
   Map<String, dynamic> toApimap({required String itemRemoteId}) => {
     'clientId': id,
     'itemRemoteId': itemRemoteId,
