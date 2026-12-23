@@ -8,6 +8,7 @@ import 'package:inevntory_management/data/services/api_service.dart';
 import 'package:inevntory_management/data/services/database_service.dart';
 import 'package:inevntory_management/data/services/http_client.dart';
 import 'package:inevntory_management/data/services/location_service_interface.dart';
+import 'package:inevntory_management/data/services/signature_encoder.dart';
 import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/data/services/sync_service.dart';
 import 'package:inevntory_management/models/handover_model.dart';
@@ -43,6 +44,7 @@ class FakeRepo extends ItemRepo {
     required super.sync,
     required super.db,
     required super.locationService,
+    required super.signatureEncoder,
   });
 
   factory FakeRepo(LocationServiceInterface location) {
@@ -59,6 +61,7 @@ class FakeRepo extends ItemRepo {
       sync: SyncService(queue: queue, api: api, db: db),
       db: db,
       locationService: location,
+      signatureEncoder: SignatureEncoder(),
     );
   }
 

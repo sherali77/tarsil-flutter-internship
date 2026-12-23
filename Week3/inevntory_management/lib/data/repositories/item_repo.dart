@@ -1,6 +1,8 @@
 import 'package:inevntory_management/core/errors/app_exceptions.dart';
+import 'package:inevntory_management/core/signature/signature_drawing.dart';
 import 'package:inevntory_management/data/services/api_service.dart';
 import 'package:inevntory_management/data/services/database_service.dart';
+import 'package:inevntory_management/data/services/signature_encoder.dart';
 import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/data/services/sync_service.dart';
 import 'package:inevntory_management/models/handover_model.dart';
@@ -15,6 +17,7 @@ class ItemRepo {
   final SyncService syncService;
   final DatabaseService _databaseService;
   final LocationServiceInterface _locationService;
+  final SignatureEncoder _signatureEncoder;
 
   ItemRepo({
     required SyncQueueService queue,
@@ -22,6 +25,7 @@ class ItemRepo {
     required SyncService sync,
     required DatabaseService db,
     required this._locationService,
+    required this._signatureEncoder,
   }) : _queueService = queue,
        _apiService = api,
        syncService = sync,
@@ -136,6 +140,20 @@ class ItemRepo {
     } catch (e, stackTrace) {
       throw UnexpectedExeption(
         message: 'Failed to get pending deleted items',
+        orignalError: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<String> encodeSignature(List<Stroke> strokes) async {
+    try {
+      return await _signatureEncoder.encode(strokes);
+    } on AppExceptions {
+      rethrow;
+    } catch (e, stackTrace) {
+      throw UnexpectedExeption(
+        message: 'Failed to read the signature',
         orignalError: e,
         stackTrace: stackTrace,
       );

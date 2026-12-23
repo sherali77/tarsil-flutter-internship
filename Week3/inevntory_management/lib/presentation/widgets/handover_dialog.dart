@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:inevntory_management/models/location_model.dart';
 import 'package:inevntory_management/presentation/providers/item_provider.dart';
-import 'package:inevntory_management/presentation/utils/signature_codec.dart';
 import 'package:inevntory_management/presentation/widgets/signature_pad.dart';
 import 'package:provider/provider.dart';
 
@@ -69,33 +68,11 @@ class _HandoverDialogContentState extends State<_HandoverDialogContent> {
     final provider = context.read<ItemProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
-    final signature = await encodeSignature(_pad);
-    if (!mounted) return;
-
-    if (signature == null) {
-      setState(() => _saving = false);
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Could not read the signature, try again'),
-        ),
-      );
-      return;
-    }
-    if (signature.length > maxSignatureLength) {
-      setState(() => _saving = false);
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Signature is too large, please sign again smaller'),
-        ),
-      );
-      return;
-    }
-
     final ok = await provider.addHandover(
       itemLocalId: itemId,
       recipientName: name,
       position: _position,
-      sigbase64: signature,
+      strokes: _pad.strokeList,
     );
 
     if (!mounted) return;

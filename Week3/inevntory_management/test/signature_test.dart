@@ -43,15 +43,4 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
-
-  group('signature limit', () {
-    test('limit constant is a sensible positive number', () {
-      expect(maxSignatureLength, greaterThan(0));
-    });
-
-    test('a string longer than the limit is detected as too large', () {
-      final tooBig = 'A' * (maxSignatureLength + 1);
-      expect(tooBig.length > maxSignatureLength, isTrue);
-    });
-  });
 }

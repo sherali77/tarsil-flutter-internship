@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:inevntory_management/core/signature/signature_drawing.dart';
 import 'package:inevntory_management/presentation/utils/signature_codec.dart';
 
 class SignatureView extends StatefulWidget {

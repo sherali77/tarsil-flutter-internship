@@ -113,6 +113,14 @@ class PermissionForeverDeniedException extends AppExceptions {
   });
 }
 
+class SignatureException extends AppExceptions {
+  SignatureException({
+    required super.message,
+    super.orignalError,
+    super.stackTrace,
+  });
+}
+
 class UnknownException extends AppExceptions {
   UnknownException({required super.message});
 }

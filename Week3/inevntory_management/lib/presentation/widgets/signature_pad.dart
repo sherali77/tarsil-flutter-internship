@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-
-typedef Stroke = List<Offset>;
+import 'package:inevntory_management/core/signature/signature_drawing.dart';
 
 class SignaturePadController extends ChangeNotifier {
   final List<Stroke> _strokeList = [];
@@ -28,23 +27,7 @@ class SignaturePainter extends CustomPainter {
   SignaturePainter(this.controller) : super(repaint: controller);
   @override
   void paint(Canvas canvas, Size size) {
-    final strokeList = controller._strokeList;
-    final paint = Paint()
-      ..color = Colors.black
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    for (final stroke in strokeList) {
-      if (stroke.length == 1) {
-        canvas.drawCircle(stroke.first, 1.5, paint..style = PaintingStyle.fill);
-        paint.style = PaintingStyle.stroke;
-        continue;
-      }
-      for (int i = 0; i < stroke.length - 1; i++) {
-        canvas.drawLine(stroke[i], stroke[i + 1], paint);
-      }
-    }
+    paintStrokes(canvas, controller._strokeList);
   }
 
   @override
@@ -73,11 +56,15 @@ class SignaturePad extends StatelessWidget {
       ),
       child: ClipRect(
         child: GestureDetector(
-          onPanStart: (d) => controller.startStroke(d.localPosition),
-          onPanUpdate: (d) => controller.addPoint(d.localPosition),
-          child: CustomPaint(
-            painter: SignaturePainter(controller),
-            size: Size(width, height),
+          onVerticalDragUpdate: (_) {},
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (e) => controller.startStroke(e.localPosition),
+            onPointerMove: (e) => controller.addPoint(e.localPosition),
+            child: CustomPaint(
+              painter: SignaturePainter(controller),
+              size: Size(width, height),
+            ),
           ),
         ),
       ),

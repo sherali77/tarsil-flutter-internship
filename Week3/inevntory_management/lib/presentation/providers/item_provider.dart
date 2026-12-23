@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:inevntory_management/core/errors/app_exceptions.dart';
 import 'package:inevntory_management/core/errors/error_mapper.dart';
+import 'package:inevntory_management/core/signature/signature_drawing.dart';
 import 'package:inevntory_management/data/repositories/item_repo.dart';
 import 'package:inevntory_management/models/handover_model.dart';
 import 'package:inevntory_management/models/item.dart';
@@ -200,14 +201,15 @@ class ItemProvider extends ChangeNotifier {
     required String itemLocalId,
     required String recipientName,
     LocationModel? position,
-    required String sigbase64,
+    required List<Stroke> strokes,
   }) async {
     try {
+      final signature = await itemrepo.encodeSignature(strokes);
       final handover = HandOverModel(
         id: const Uuid().v4(),
         itemLocalId: itemLocalId,
         recepientName: recipientName,
-        signatureBase64: sigbase64,
+        signatureBase64: signature,
         latitude: position?.latitude,
         longitude: position?.longitude,
         acuracymeters: position?.accuracy,

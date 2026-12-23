@@ -7,6 +7,7 @@ import 'package:inevntory_management/data/services/api_service.dart';
 import 'package:inevntory_management/data/services/database_service.dart';
 import 'package:inevntory_management/data/services/http_client.dart';
 import 'package:inevntory_management/data/services/location_service_interface.dart';
+import 'package:inevntory_management/data/services/signature_encoder.dart';
 import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/data/services/sync_service.dart';
 import 'package:inevntory_management/models/item.dart';
@@ -61,6 +62,7 @@ Setup build(FakeLocationService location) {
     sync: sync,
     db: db,
     locationService: location,
+    signatureEncoder: SignatureEncoder(),
   );
   return Setup(db, ItemProvider(itemrepo: repo));
 }
@@ -162,7 +164,9 @@ void main() {
         itemLocalId: 'item-1',
         recipientName: 'Ali',
         position: pos,
-        sigbase64: 'abc',
+        strokes: const [
+          [Offset(10, 10), Offset(50, 50)],
+        ],
       );
 
       expect(ok, isTrue);

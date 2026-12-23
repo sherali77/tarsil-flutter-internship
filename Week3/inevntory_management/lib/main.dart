@@ -3,6 +3,7 @@ import 'package:inevntory_management/data/repositories/item_repo.dart';
 import 'package:inevntory_management/data/services/api_service.dart';
 import 'package:inevntory_management/data/services/database_service.dart';
 import 'package:inevntory_management/data/services/http_client.dart';
+import 'package:inevntory_management/data/services/signature_encoder.dart';
 import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/data/services/sync_service.dart';
 import 'package:inevntory_management/presentation/providers/item_provider.dart';
@@ -27,6 +28,7 @@ void main() {
     sync: sync,
     db: db,
     locationService: locationService,
+    signatureEncoder: SignatureEncoder(),
   );
 
   runApp(

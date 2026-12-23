@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inevntory_management/data/services/database_service.dart';
+import 'package:inevntory_management/data/services/signature_encoder.dart';
 import 'package:inevntory_management/data/services/sync_queue_service.dart';
 import 'package:inevntory_management/models/handover_model.dart';
 import 'package:inevntory_management/models/item.dart';
@@ -27,9 +28,8 @@ void main() {
       pad.addPoint(const Offset(200, 40));
 
       // 2) Encode
-      final text = await encodeSignature(pad);
-      expect(text, isNotNull);
-      expect(text!.length, lessThan(maxSignatureLength));
+      final text = await SignatureEncoder().encode(pad.strokeList);
+      expect(text.length, lessThan(SignatureEncoder.defaultMaxLength));
 
       final bytes = decodeSignature(text);
       expect(bytes, isNotNull);
