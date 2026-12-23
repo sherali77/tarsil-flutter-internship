@@ -126,7 +126,7 @@ SQLite             MockAPI                          geolocator plugin
 
 - `SyncService` reads the queue and calls `DatabaseService`, `SyncQueueService` and `ApiService`.
 - `LocationService` implements `LocationServiceInterface`, so tests can pass a fake. The repository receives it through its constructor (`main.dart` wires the real one).
-- Screens contain no SQL, geolocator, HTTP or JSON code. One exception to the layer rules remains: base64 encoding, decoding and the size check are still called from the dialog and `SignatureView` (see [Known limits](#known-limits)).
+- Screens contain no SQL, geolocator, HTTP or JSON code. The dialog passes only the drawn strokes; `SignatureEncoder` turns them into base64 and checks the size. `SignatureView` still decodes the stored text for display through a small helper.
 - Errors travel as `AppExceptions` -> `ErrorMapper` -> short message in the provider.
 
 Layer rules: Screen -> Provider -> Repository -> Service. A screen never talks to a service directly.
@@ -225,6 +225,7 @@ Location is requested **only when the user taps "Use my location"**, never at ap
 | Denied permanently | Message "Location Denied Permanently" and an **Open app settings** button. The handover can still be saved without a location |
 | Location services off | Message "Location Disabled" and an **Open location settings** button. The handover can still be saved without a location |
 | No signal / timeout | Message "Location timed out (no signal)". The handover can still be saved |
+| Invalid values | Latitude must be -90 to 90, longitude -180 to 180, accuracy 0 or more. Otherwise the message is "The phone returned an invalid location" and the handover is saved without a location. Checked in the repository |
 | Any other failure | Message "Unable to get location". The handover can still be saved |
 
 On the detail screen a handover without a location shows "No location recorded", and it is not drawn on the map.
@@ -233,13 +234,14 @@ On the detail screen a handover without a location shows "No location recorded",
 
 ## Signature design
 
-1. **Drawing.** `SignaturePad` uses a `CustomPainter` and a `GestureDetector` (pan events). `SignaturePadController` holds the strokes (list of point lists) and calls `notifyListeners()` on every change; the painter repaints from the controller.
+1. **Drawing.** `SignaturePad` uses a `CustomPainter` and a `Listener` (pointer events), so a stroke starts at the first touch and dots are recorded. A `GestureDetector` around it only claims vertical drags, so the dialog does not scroll while signing. `SignaturePadController` holds the strokes (list of point lists) and calls `notifyListeners()` on every change; the painter repaints from the controller.
 2. **Empty check.** An empty pad is rejected with a message ("signature is required").
-3. **Encoding.** `encodeSignature` draws the strokes on a white 300 x 150 canvas with `PictureRecorder`, converts it to PNG bytes and then to a base64 string.
-4. **Size limit.** `maxSignatureLength = 100000` characters. A longer string is refused with "Signature is too large, please sign again smaller". Base64 is about 33 percent bigger than the PNG (4 characters for every 3 bytes).
+3. **Encoding.** `SignatureEncoder` (a service injected into the repository) draws the strokes on a white 300 x 150 canvas with `PictureRecorder`, converts it to PNG bytes and then to a base64 string.
+4. **Size limit.** The limit is inside `SignatureEncoder` (`defaultMaxLength = 100000` characters, not yet based on a measurement). A longer string is refused with "Signature is too large, please sign again smaller", and nothing is saved. Base64 is about 33 percent bigger than the PNG (4 characters for every 3 bytes).
 5. **Storage.** The string is stored in `handover.signatureBase64` in the same transaction as the rest of the handover (no files, no `path_provider`).
 6. **List queries.** `getAllHandovers` does not select the signature column, so lists stay light. The signature is only read for a single handover.
 7. **Decoding.** `SignatureView` decodes the text **once** (in `initState` and when the text changes), not on every rebuild. `decodeSignature` returns `null` for an empty or corrupt string, and the view then shows the placeholder "No signature". `Image.memory` also has an `errorBuilder` with the same placeholder.
+8. **Server copy.** For a synced handover, **Load signature from server** on the detail screen calls `GET /handovers/{remoteId}` and shows that signature in the same `SignatureView`, below the local one. It is only displayed; the local record is not changed.
 
 ---
 
@@ -309,7 +311,7 @@ MockAPI is a mock, not a relational database. It does not enforce foreign keys, 
 | `POST` a handover whose `itemRemoteId` does not exist | **TO FILL** (the app already refuses to send one: it waits until the item has a server id) |
 | Delete an item that still has handovers | **TO FILL** (expected: MockAPI allows it and the handovers stay) |
 | Largest signature string accepted | **TO FILL: ___ characters** (app limit is 100000) |
-| Signature loaded back from MockAPI | **TO FILL** (the app currently reads signatures only from its own database) |
+| Signature loaded back from MockAPI | **TO FILL** (use **Load signature from server** on a synced handover) |
 
 > Fill the **TO FILL** rows with what you really observed. Do not guess.
 
@@ -337,6 +339,10 @@ flutter test
 | `sync_rules_test.dart` | Item sync, one failed item does not block others, offline, no duplicate item after a lost response, several edits send one update, delete rules, refresh keeps local edits |
 | `location_permission_test.dart` | Every permission state with a fake location service, and a handover saved after denial |
 | `handover_dialog_test.dart` | Empty name and empty signature rejected, permission messages and settings buttons |
+| `signature_pad_test.dart` | A dot and a short stroke are recorded, signing does not scroll the page |
+| `signature_encoder_test.dart` | PNG output, empty strokes rejected, an over-size signature is rejected and nothing is saved |
+| `handover_validation_test.dart` | Missing item message, invalid coordinates (latitude 200 and others) saved without a location |
+| `server_signature_test.dart` | Signature loaded from the server copy, 404, handover not synced yet |
 | `signature_test.dart` | Empty and corrupt strings, base64 round trip, `SignatureView` placeholder |
 | `signature_roundtrip_test.dart` | A real signature drawn, encoded, stored, read back and shown |
 
@@ -356,15 +362,15 @@ Tick a row only after you really ran it, and keep screenshots or notes as eviden
 | Offline handover | Record one in airplane mode | Saved as `pending` and visible after restart | [ ] |
 | Map offline | Open the map with no network | Markers and list work; no crash | [ ] |
 | Sync success | Reconnect and sync | Handover and signature reach MockAPI; status `synced` | [ ] |
-| Signature from the server | Load a handover whose signature came from MockAPI | Image shows from the string | [ ] (not supported yet) |
+| Signature from the server | Load a handover whose signature came from MockAPI | Image shows from the string | [ ] |
 | Sync failure and retry | Cause a failed upload, then retry | Failure reason visible; retry works; no false success | [ ] |
 | Lost response | Lose the response after a create | No duplicate item or handover (clientId lookup) | [ ] (covered by tests) |
 | Delete | Delete an item with a handover | Blocked with a clear message; nothing deleted | [ ] |
-| Missing parent locally | Save a handover for a missing item | Rejected; nothing queued | [ ] (covered by a test) |
+| Missing parent locally | Save a handover for a missing item | "This item no longer exists"; nothing queued | [ ] (covered by a test) |
 | Parent deleted while handover pending | Try to delete the item, then sync | Delete blocked; handover still syncs | [ ] |
 | Missing parent on the server | Send a handover for an item the server lacks | Result recorded above | [ ] |
 | Corrupt signature | Put invalid text in the stored string | Placeholder shown, no crash | [ ] (covered by a test) |
-| Signature too large | Make the limit small and sign | "Signature is too large" message, nothing saved | [ ] |
+| Signature too large | Make the limit small and sign | "Signature is too large" message, nothing saved | [ ] (covered by a test) |
 
 ---
 
@@ -374,7 +380,7 @@ Honest list of what is **not** done or not guaranteed.
 
 **Sync and server**
 - MockAPI does not enforce relations, so a handover for a missing item is only prevented by the app, not by the server.
-- Signatures are never read back from MockAPI; the app always displays the copy in its own database.
+- The server copy of a signature is loaded only when the user asks, and it is not compared with the local one automatically.
 - **No exactly-once guarantee:** items and handovers are looked up by `clientId` before a create, but the lookup and the `POST` are two requests, so a first request that arrives late could still create a second record. MockAPI has no idempotency keys and no unique constraint.
 - If the app closes during a sync, a record can keep showing `syncing` until the next successful sync. The operation itself is retried.
 - When an item upload fails, its handover only says "Item not synced yet", not that the item must be fixed first.
@@ -385,13 +391,9 @@ Honest list of what is **not** done or not guaranteed.
 - `price` is `REAL` in a fresh database and `INTEGER` in one upgraded from version 1. SQLite still stores decimals correctly in both.
 - Column names `recepientName` and `acuracymeters` are misspelled; renaming them needs another migration, so they were kept.
 
-**Location**
-- Coordinates are not range checked before saving. The map skips invalid ones.
-
 **Signature**
-- Base64 encoding, decoding and the size check are called from the dialog and `SignatureView`. They belong in a signature service.
 - The 100000 character limit is an estimate, not yet measured against MockAPI.
-- Only an empty pad is rejected, so a single dot is accepted as a signature.
+- Only an empty pad is rejected. A single dot is accepted, because short initials must work.
 
 **UI**
 - Only the **latest** handover of an item is shown, so an older failed handover has no visible status.
@@ -399,10 +401,6 @@ Honest list of what is **not** done or not guaranteed.
 - Several handovers at the same place have overlapping markers.
 - The map and the home screen share one loading and error state in the provider.
 - A refused delete still closes the detail screen.
-- Signing on a very small screen with the keyboard open may scroll the dialog; test on a phone.
-
-**Tests**
-- The signature size limit has no real test yet; the current ones only check the constant.
 
 ---
 
@@ -410,10 +408,9 @@ Honest list of what is **not** done or not guaranteed.
 
 ```text
 lib/
-├── core/errors/
-│   ├── app_exceptions.dart
-│   ├── error_mapper.dart
-│   └── faliure.dart
+├── core/
+│   ├── errors/ (app_exceptions, error_mapper, faliure)
+│   └── signature/signature_drawing.dart
 ├── data/
 │   ├── repositories/item_repo.dart
 │   └── services/
@@ -422,6 +419,7 @@ lib/
 │       ├── http_client.dart
 │       ├── location_service_interface.dart
 │       ├── location_services.dart
+│       ├── signature_encoder.dart
 │       ├── sync_queue_service.dart
 │       └── sync_service.dart
 ├── models/
@@ -441,11 +439,16 @@ test/
 ├── handover_dialog_test.dart
 ├── handover_sync_test.dart
 ├── handover_test.dart
+├── handover_validation_test.dart
 ├── location_permission_test.dart
 ├── migrationv6_test.dart
+├── server_signature_test.dart
+├── signature_encoder_test.dart
+├── signature_pad_test.dart
 ├── signature_roundtrip_test.dart
 ├── signature_test.dart
-└── sync_rules_test.dart
+├── sync_rules_test.dart
+└── test_helpers.dart (shared fakes)
 ```
 
 ## Author
